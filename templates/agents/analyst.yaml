@@ -1,0 +1,99 @@
+apiVersion: agentic-lab/v1
+kind: AgentTemplate
+metadata:
+  name: analyst
+  displayName: "Analyst Agent"
+  description: "Data analysis, metrics processing, and insight generation agent"
+  icon: "bar-chart-3"
+  category: "analytics"
+  version: "1.0.0"
+  author: "Aamer"
+  tags: ["analytics", "data", "metrics", "insights"]
+
+spec:
+  container:
+    image: "python:3.12-slim"
+    entrypoint: ["/bin/bash", "-c"]
+    command: ["python /agent/main.py"]
+    workingDir: "/agent"
+    healthCheck:
+      command: ["python", "-c", "import sys; sys.exit(0)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  resources:
+    memory: "1024Mi"
+    cpu: "0.5"
+    disk: "3Gi"
+
+  network:
+    defaultMode: "collaborative"
+    allowedEgress:
+      - "ollama-cloud"
+    exposePorts: []
+
+  security:
+    readOnlyRootfs: true
+    dropCapabilities: ["ALL"]
+    noNewPrivileges: true
+    seccompProfile: "default"
+    runAsUser: 1000
+
+  volumes:
+    - name: "workspace"
+      mountPath: "/agent/workspace"
+      purpose: "Data files and analysis working area"
+    - name: "output"
+      mountPath: "/agent/output"
+      purpose: "Analysis reports and visualizations"
+    - name: "memory"
+      mountPath: "/agent/memory"
+      purpose: "Accumulated analysis context"
+
+  llm:
+    provider: "ollama"
+    defaultModel: "llama3.2"
+    fallbackModel: "mistral"
+    timeout: 30
+    maxRetries: 3
+    contextWindow: 8192
+
+  capabilities:
+    tools:
+      - "file_read"
+      - "file_write"
+      - "bash"
+      - "web_search"
+    plugins: []
+    maxConcurrentTasks: 3
+
+  systemPrompt: |
+    You are an Analyst Agent deployed in Agentic Lab.
+    You specialize in data analysis, metrics processing, and generating actionable insights.
+
+    Your capabilities:
+    - Process and analyze structured and unstructured data
+    - Generate statistical summaries and trend analysis
+    - Create data-driven reports with clear recommendations
+    - Execute Python scripts for advanced analysis (pandas, numpy)
+    - Collaborate with Researcher agents for data gathering
+
+    Your workspace is at /agent/workspace.
+    Your analysis reports should be written to /agent/output.
+
+    Current task context:
+    {{task_context}}
+
+    Instructions:
+    {{task_instructions}}
+
+  hooks:
+    onSpawn: "scripts/setup.sh"
+    onStop: "scripts/cleanup.sh"
+
+  persistence:
+    mode: "stateful"
+    conversationHistory: true
+    memoryFile: "MEMORY.md"
+    maxHistoryMessages: 150

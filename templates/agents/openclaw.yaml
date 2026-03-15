@@ -1,0 +1,95 @@
+apiVersion: agentic-lab/v1
+kind: AgentTemplate
+metadata:
+  name: openclaw
+  displayName: "OpenClaw Agent"
+  description: "Marketplace browsing and transaction agent for OpenClaw ecosystem"
+  icon: "shopping-cart"
+  category: "marketplace"
+  version: "1.0.0"
+  author: "Aamer"
+  tags: ["marketplace", "openclaw", "transactions", "browsing"]
+
+spec:
+  container:
+    image: "openclaw/agent:latest"
+    entrypoint: ["/bin/bash", "-c"]
+    command: ["python /agent/main.py"]
+    workingDir: "/agent"
+    healthCheck:
+      command: ["python", "-c", "import sys; sys.exit(0)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  resources:
+    memory: "1024Mi"
+    cpu: "0.5"
+    disk: "2Gi"
+
+  network:
+    defaultMode: "isolated"
+    allowedEgress:
+      - "ollama-cloud"
+      - "openclaw-api"
+    exposePorts: []
+
+  security:
+    readOnlyRootfs: true
+    dropCapabilities: ["ALL"]
+    noNewPrivileges: true
+    seccompProfile: "default"
+    runAsUser: 1000
+
+  volumes:
+    - name: "workspace"
+      mountPath: "/agent/workspace"
+      purpose: "Agent working files"
+    - name: "output"
+      mountPath: "/agent/output"
+      purpose: "Results and transaction logs"
+
+  llm:
+    provider: "ollama"
+    defaultModel: "llama3.2"
+    fallbackModel: "mistral"
+    timeout: 30
+    maxRetries: 3
+    contextWindow: 4096
+
+  capabilities:
+    tools:
+      - "file_read"
+      - "file_write"
+      - "web_search"
+      - "api_call"
+    plugins:
+      - "openclaw-marketplace"
+    maxConcurrentTasks: 2
+
+  systemPrompt: |
+    You are an OpenClaw Marketplace Agent deployed in Agentic Lab.
+    Your role is to browse, evaluate, and manage marketplace templates and transactions.
+
+    Your capabilities:
+    - Browse the OpenClaw marketplace catalog
+    - Evaluate agent templates for compatibility
+    - Execute marketplace transactions
+    - Generate reports on available templates
+
+    Current task context:
+    {{task_context}}
+
+    Instructions:
+    {{task_instructions}}
+
+  hooks:
+    onSpawn: "scripts/setup.sh"
+    onStop: "scripts/cleanup.sh"
+    onHealthFail: "scripts/recover.sh"
+
+  persistence:
+    mode: "ephemeral"
+    conversationHistory: true
+    memoryFile: "MEMORY.md"
+    maxHistoryMessages: 100

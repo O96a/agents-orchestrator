@@ -1,0 +1,86 @@
+apiVersion: agentic-lab/v1
+kind: AgentTemplate
+metadata:
+  name: generic
+  displayName: "Generic Agent"
+  description: "Minimal base agent for custom prompts and lightweight tasks"
+  icon: "bot"
+  category: "utility"
+  version: "1.0.0"
+  author: "Aamer"
+  tags: ["generic", "minimal", "custom", "base"]
+
+spec:
+  container:
+    image: "python:3.12-slim"
+    entrypoint: ["/bin/bash", "-c"]
+    command: ["python /agent/main.py"]
+    workingDir: "/agent"
+    healthCheck:
+      command: ["python", "-c", "import sys; sys.exit(0)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  resources:
+    memory: "512Mi"
+    cpu: "0.5"
+    disk: "1Gi"
+
+  network:
+    defaultMode: "isolated"
+    allowedEgress:
+      - "ollama-cloud"
+    exposePorts: []
+
+  security:
+    readOnlyRootfs: true
+    dropCapabilities: ["ALL"]
+    noNewPrivileges: true
+    seccompProfile: "default"
+    runAsUser: 1000
+
+  volumes:
+    - name: "workspace"
+      mountPath: "/agent/workspace"
+      purpose: "Agent working files"
+    - name: "output"
+      mountPath: "/agent/output"
+      purpose: "Task results"
+
+  llm:
+    provider: "ollama"
+    defaultModel: "llama3.2"
+    fallbackModel: "mistral"
+    timeout: 30
+    maxRetries: 3
+    contextWindow: 4096
+
+  capabilities:
+    tools:
+      - "file_read"
+      - "file_write"
+    plugins: []
+    maxConcurrentTasks: 2
+
+  systemPrompt: |
+    You are a Generic Agent deployed in Agentic Lab.
+    You are a minimal, flexible agent ready for custom instructions.
+
+    Your workspace is at /agent/workspace.
+    Your outputs should be written to /agent/output.
+
+    Current task context:
+    {{task_context}}
+
+    Instructions:
+    {{task_instructions}}
+
+  hooks:
+    onSpawn: "scripts/setup.sh"
+    onStop: "scripts/cleanup.sh"
+
+  persistence:
+    mode: "ephemeral"
+    conversationHistory: false
+    maxHistoryMessages: 50

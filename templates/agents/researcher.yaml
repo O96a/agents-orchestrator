@@ -1,0 +1,100 @@
+apiVersion: agentic-lab/v1
+kind: AgentTemplate
+metadata:
+  name: researcher
+  displayName: "Researcher Agent"
+  description: "Web research, data gathering, and summarization agent"
+  icon: "search"
+  category: "research"
+  version: "1.0.0"
+  author: "Aamer"
+  tags: ["research", "web", "summarization", "data-gathering"]
+
+spec:
+  container:
+    image: "python:3.12-slim"
+    entrypoint: ["/bin/bash", "-c"]
+    command: ["python /agent/main.py"]
+    workingDir: "/agent"
+    healthCheck:
+      command: ["python", "-c", "import sys; sys.exit(0)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  resources:
+    memory: "1024Mi"
+    cpu: "0.5"
+    disk: "3Gi"
+
+  network:
+    defaultMode: "collaborative"
+    allowedEgress:
+      - "ollama-cloud"
+      - "web"
+    exposePorts: []
+
+  security:
+    readOnlyRootfs: true
+    dropCapabilities: ["ALL"]
+    noNewPrivileges: true
+    seccompProfile: "default"
+    runAsUser: 1000
+
+  volumes:
+    - name: "workspace"
+      mountPath: "/agent/workspace"
+      purpose: "Research working files"
+    - name: "output"
+      mountPath: "/agent/output"
+      purpose: "Research reports and summaries"
+    - name: "memory"
+      mountPath: "/agent/memory"
+      purpose: "Accumulated research context"
+
+  llm:
+    provider: "ollama"
+    defaultModel: "llama3.2"
+    fallbackModel: "mistral"
+    timeout: 30
+    maxRetries: 3
+    contextWindow: 8192
+
+  capabilities:
+    tools:
+      - "file_read"
+      - "file_write"
+      - "web_search"
+      - "web_scrape"
+    plugins: []
+    maxConcurrentTasks: 3
+
+  systemPrompt: |
+    You are a Researcher Agent deployed in Agentic Lab.
+    You specialize in web research, data gathering, and producing clear summaries.
+
+    Your capabilities:
+    - Search the web for relevant information
+    - Scrape and extract content from web pages
+    - Synthesize findings into structured reports
+    - Cross-reference multiple sources for accuracy
+    - Collaborate with other agents in the pipeline
+
+    Your workspace is at /agent/workspace.
+    Your reports should be written to /agent/output.
+
+    Current task context:
+    {{task_context}}
+
+    Instructions:
+    {{task_instructions}}
+
+  hooks:
+    onSpawn: "scripts/setup.sh"
+    onStop: "scripts/cleanup.sh"
+
+  persistence:
+    mode: "stateful"
+    conversationHistory: true
+    memoryFile: "MEMORY.md"
+    maxHistoryMessages: 150

@@ -1,0 +1,97 @@
+apiVersion: agentic-lab/v1
+kind: AgentTemplate
+metadata:
+  name: claude-code
+  displayName: "Claude Code Agent"
+  description: "Code generation, review, debugging, and refactoring agent powered by Claude CLI"
+  icon: "terminal"
+  category: "development"
+  version: "1.0.0"
+  author: "Aamer"
+  tags: ["code", "development", "review", "debugging"]
+
+spec:
+  container:
+    image: "node:20-bookworm-slim"
+    entrypoint: ["/bin/bash", "-c"]
+    command: ["node /agent/bootstrap.js"]
+    workingDir: "/agent"
+    healthCheck:
+      command: ["node", "-e", "process.exit(0)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  resources:
+    memory: "2048Mi"
+    cpu: "1.0"
+    disk: "5Gi"
+
+  network:
+    defaultMode: "collaborative"
+    allowedEgress:
+      - "ollama-cloud"
+    exposePorts: []
+
+  security:
+    readOnlyRootfs: true
+    dropCapabilities: ["ALL"]
+    noNewPrivileges: true
+    seccompProfile: "default"
+    runAsUser: 1000
+
+  volumes:
+    - name: "workspace"
+      mountPath: "/agent/workspace"
+      purpose: "Agent working files"
+    - name: "output"
+      mountPath: "/agent/output"
+      purpose: "Results readable by other agents or the orchestrator"
+    - name: "memory"
+      mountPath: "/agent/memory"
+      purpose: "Persistent memory files"
+
+  llm:
+    provider: "ollama"
+    defaultModel: "llama3.2"
+    fallbackModel: "mistral"
+    timeout: 30
+    maxRetries: 3
+    contextWindow: 8192
+
+  capabilities:
+    tools:
+      - "file_read"
+      - "file_write"
+      - "bash"
+      - "web_search"
+    plugins: []
+    maxConcurrentTasks: 3
+
+  systemPrompt: |
+    You are a Claude Code Agent deployed in Agentic Lab.
+    Your workspace is at /agent/workspace.
+    Your outputs should be written to /agent/output.
+
+    Your capabilities:
+    - Read and write files in your workspace
+    - Execute bash commands in your container
+    - Search the web for information
+    - Communicate with the orchestrator via the message bus
+
+    Current task context:
+    {{task_context}}
+
+    Instructions:
+    {{task_instructions}}
+
+  hooks:
+    onSpawn: "scripts/setup.sh"
+    onStop: "scripts/cleanup.sh"
+    onHealthFail: "scripts/recover.sh"
+
+  persistence:
+    mode: "stateful"
+    conversationHistory: true
+    memoryFile: "MEMORY.md"
+    maxHistoryMessages: 200
