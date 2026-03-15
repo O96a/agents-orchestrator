@@ -1,0 +1,36 @@
+apiVersion: agentic-lab/v1
+kind: PipelineTemplate
+metadata:
+  name: research_and_write
+  description: "Research a topic and write a polished article with code examples"
+  category: "content"
+
+variables:
+  - name: topic
+    description: "The topic to research and write about"
+    required: true
+  - name: audience
+    description: "Target audience for the article"
+    default: "software engineers"
+
+plan:
+  pipeline_name: "Research and Write: {{topic}}"
+  description: "Research {{topic}} and produce a comprehensive article for {{audience}}"
+  steps:
+    - id: step_1
+      role: researcher
+      description: "Research {{topic}} thoroughly. Gather key concepts, recent developments, best practices, and real-world applications. Produce a structured research report covering theory, practical use cases, and code-level details relevant to {{audience}}."
+      inputs: []
+      outputs: ["research_report"]
+
+    - id: step_2
+      role: analyst
+      description: "Analyse the research report and identify the most important concepts, patterns, and code examples to include in an article about {{topic}} for {{audience}}. Produce a structured article outline with section titles, key points for each section, and suggested code snippets."
+      inputs: ["step_1"]
+      outputs: ["article_outline"]
+
+    - id: step_3
+      role: writer
+      description: "Write a comprehensive, engaging technical article about {{topic}} for {{audience}} based on the research and outline provided. Include working code examples, explanations, and actionable takeaways. Format using Markdown with clear headings."
+      inputs: ["step_1", "step_2"]
+      outputs: ["final_article"]

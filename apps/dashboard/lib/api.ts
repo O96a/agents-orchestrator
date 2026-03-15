@@ -4,6 +4,14 @@
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+/** Build a WebSocket URL from an API path (http→ws, https→wss). */
+export function getWsUrl(path: string): string {
+  const base = API_BASE.replace(/^http/, "ws");
+  const token = getToken();
+  const sep = path.includes("?") ? "&" : "?";
+  return token ? `${base}${path}${sep}token=${encodeURIComponent(token)}` : `${base}${path}`;
+}
+
 function getToken(): string | null {
   if (typeof window === "undefined") return null;
   return localStorage.getItem("access_token");

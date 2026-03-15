@@ -219,6 +219,80 @@ export interface RecommendationResponse {
   runnable_templates: string[];
 }
 
+// ── Pipeline types (Phase 6) ──────────────────────────────────────────────────
+
+export type PipelineStatus = "pending" | "running" | "completed" | "failed" | "cancelled";
+export type TaskStatus = "pending" | "running" | "completed" | "failed" | "cancelled";
+
+export interface TaskDetail {
+  id: string;
+  pipeline_id: string;
+  agent_id: string | null;
+  role: string;
+  prompt: string;
+  depends_on: string[];
+  is_feedback: boolean;
+  feedback_for: string | null;
+  status: TaskStatus;
+  priority: number;
+  result: string | null;
+  token_input: number;
+  token_output: number;
+  duration_ms: number | null;
+  attempts: number;
+  max_attempts: number;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface PipelineSummary {
+  id: string;
+  name: string | null;
+  user_input: string;
+  status: PipelineStatus;
+  channel: string;
+  task_count: number;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface PipelineDetail {
+  id: string;
+  name: string | null;
+  user_input: string;
+  status: PipelineStatus;
+  channel: string;
+  channel_user_id: string | null;
+  template_id: string | null;
+  result: string | null;
+  created_by: string | null;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  tasks: TaskDetail[];
+}
+
+export interface PipelineTemplateResponse {
+  id: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  plan: Record<string, unknown>;
+  variables: unknown[];
+  use_count: number;
+  created_at: string;
+}
+
+export interface PipelineUpdateEvent {
+  type: "pipeline_update";
+  pipeline_id: string;
+  status: PipelineStatus;
+  task_statuses: Record<string, TaskStatus>;
+  ts: number;
+}
+
 // ── WebSocket streaming token events ─────────────────────────────────────────
 
 export interface WsTokenEvent {

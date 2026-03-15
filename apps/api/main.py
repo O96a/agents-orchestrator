@@ -13,8 +13,11 @@ from core.database import engine
 from core.docker_client import close_docker, get_docker
 from core.redis_client import close_redis, get_redis
 from routers import agent_streams, agents, auth, metrics, orchestrator, settings, templates, users
+from routers.pipelines import router as pipelines_router, templates_router as pipeline_templates_router, ws_router as pipelines_ws_router
+from routers.tasks import router as tasks_router
 from schemas.common import HealthResponse
 from services import metrics_collector, ollama_client, template_registry
+from workers import pipeline_monitor
 
 
 @asynccontextmanager
@@ -26,9 +29,11 @@ async def lifespan(app: FastAPI):
     template_registry.refresh_cache()             # load YAML templates
     template_registry.start_watcher(interval=30)  # watch for changes
     metrics_collector.start_collector()           # 1-second metric loop
+    pipeline_monitor.start_monitor()              # 5-second pipeline poll
     yield
     # Shutdown
     await metrics_collector.stop_collector()
+    await pipeline_monitor.stop_monitor()
     await ollama_client.close_client()
     template_registry.stop_watcher()
     await close_redis()
@@ -58,6 +63,10 @@ app.add_middleware(
 # ── Routers ───────────────────────────────────────────────────────────────────
 
 app.include_router(auth.router)
+app.include_router(pipelines_router)
+app.include_router(pipeline_templates_router)
+app.include_router(pipelines_ws_router)
+app.include_router(tasks_router)
 app.include_router(templates.router)
 app.include_router(agents.router)
 app.include_router(agent_streams.router)
