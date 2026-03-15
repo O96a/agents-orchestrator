@@ -110,11 +110,12 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {[
             { label: "Agents", value: "—", href: "/agents" },
             { label: "Pipelines", value: "—", href: "/pipelines" },
             { label: "Server Health", value: "—", href: "/metrics" },
+            { label: "Orchestrator", value: "AI", href: "/orchestrator" },
           ].map((card) => (
             <a
               key={card.label}
@@ -130,6 +131,13 @@ export default function DashboardPage() {
         {/* Live server resource strip */}
         <div className="mt-6 p-5 rounded-xl border border-gray-800 bg-gray-900">
           <ServerResourceStrip />
+        </div>
+
+        <div className="mt-4 p-6 rounded-xl border border-gray-800 bg-gray-900">
+          <p className="text-gray-400 text-sm">
+            Phase 4 Intelligent Orchestrator active — AI-powered agent management and task decomposition.{" "}
+            <a href="/orchestrator" className="text-blue-400 hover:underline">Open Orchestrator →</a>
+          </p>
         </div>
 
         <div className="mt-4 p-6 rounded-xl border border-gray-800 bg-gray-900">

@@ -68,6 +68,7 @@ class Settings(BaseSettings):
 
     # --- Ollama ---
     ollama_host: str = "https://api.ollama.com"
+    ollama_api_key: str = ""
     ollama_orchestrator_model: str = "llama3.2"
     ollama_agent_model: str = "llama3.2"
     ollama_fallback_model: str = "mistral"

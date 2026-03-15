@@ -178,3 +178,66 @@ export interface MetricAggregateResponse {
   agents_running: number;
 }
 
+// ── Orchestrator types (Phase 4) ──────────────────────────────────────────────
+
+export type IntentType = "deploy" | "task" | "query" | "manage" | "settings" | "chat";
+
+export interface ChatMessage {
+  role: "user" | "assistant" | "system";
+  content: string;
+}
+
+export interface OrchestratorIntent {
+  type: IntentType;
+  confidence: number;
+}
+
+export interface OrchestratorChatResponse {
+  session_id: string;
+  message: ChatMessage;
+  intent: OrchestratorIntent;
+  model_used: string;
+  used_fallback: boolean;
+}
+
+export interface OrchestratorSessionSummary {
+  id: string;
+  title: string | null;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+}
+
+export interface OrchestratorSessionDetail extends OrchestratorSessionSummary {
+  messages: ChatMessage[];
+  context: Record<string, unknown>;
+}
+
+export interface RecommendationResponse {
+  suggestions: string[];
+  resource_summary: Record<string, number>;
+  runnable_templates: string[];
+}
+
+// ── WebSocket streaming token events ─────────────────────────────────────────
+
+export interface WsTokenEvent {
+  type: "token";
+  token: string;
+}
+
+export interface WsDoneEvent {
+  type: "done";
+  session_id: string;
+  intent: IntentType;
+  model: string;
+  fallback: boolean;
+}
+
+export interface WsErrorEvent {
+  type: "error";
+  detail: string;
+}
+
+export type WsOrchestratorEvent = WsTokenEvent | WsDoneEvent | WsErrorEvent;
+

@@ -12,9 +12,9 @@ from core.config import settings
 from core.database import engine
 from core.docker_client import close_docker, get_docker
 from core.redis_client import close_redis, get_redis
-from routers import agents, auth, metrics, templates
+from routers import agents, auth, metrics, orchestrator, templates
 from schemas.common import HealthResponse
-from services import metrics_collector, template_registry
+from services import metrics_collector, ollama_client, template_registry
 
 
 @asynccontextmanager
@@ -29,6 +29,7 @@ async def lifespan(app: FastAPI):
     yield
     # Shutdown
     await metrics_collector.stop_collector()
+    await ollama_client.close_client()
     template_registry.stop_watcher()
     await close_redis()
     close_docker()
@@ -60,6 +61,7 @@ app.include_router(auth.router)
 app.include_router(templates.router)
 app.include_router(agents.router)
 app.include_router(metrics.router)
+app.include_router(orchestrator.router)
 
 # ── Health ────────────────────────────────────────────────────────────────────
 
