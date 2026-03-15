@@ -17,7 +17,7 @@ from routers.pipelines import router as pipelines_router, templates_router as pi
 from routers.tasks import router as tasks_router
 from schemas.common import HealthResponse
 from services import metrics_collector, ollama_client, template_registry
-from workers import pipeline_monitor
+from workers import agent_worker, pipeline_monitor
 
 
 @asynccontextmanager
@@ -30,8 +30,10 @@ async def lifespan(app: FastAPI):
     template_registry.start_watcher(interval=30)  # watch for changes
     metrics_collector.start_collector()           # 1-second metric loop
     pipeline_monitor.start_monitor()              # 5-second pipeline poll
+    await agent_worker.start_pool()               # Phase 7: agent worker pool
     yield
     # Shutdown
+    await agent_worker.stop_pool()
     await metrics_collector.stop_collector()
     await pipeline_monitor.stop_monitor()
     await ollama_client.close_client()

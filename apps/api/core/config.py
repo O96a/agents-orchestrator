@@ -52,6 +52,13 @@ class Settings(BaseSettings):
     redis_metrics_channel: str = "metrics:live"
     redis_task_queue: str = "tasks:queue"
     redis_session_ttl: int = 86400  # 24 hours
+    # Phase 7 — Agent Communication Bus
+    redis_task_stream: str = "tasks:stream"        # base name; per-role: {base}:{role}
+    redis_dlq_stream: str = "tasks:dlq"            # dead letter queue stream
+    redis_agent_status_channel: str = "agent:status"  # orchestrator status events
+    # Phase 7 — Worker pool / rate limiting
+    max_concurrent_agent_workers: int = 5          # cap on simultaneous agent worker loops
+    agent_rate_limit_rpm: int = 60                 # default token-bucket RPM per agent
 
     # --- Docker ---
     docker_socket: str = "/var/run/docker.sock"
