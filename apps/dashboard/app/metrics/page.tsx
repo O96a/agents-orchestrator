@@ -7,11 +7,9 @@
  */
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { useAuth } from "@/hooks/useAuth";
-import { useWebSocket } from "@/hooks/useWebSocket";
 import { useServerMetrics, useAgentMetrics, useMetricsConnected } from "@/hooks/useServerMetrics";
 import { apiFetch } from "@/lib/api";
+import { AppShell } from "@/components/AppShell";
 import type { CapacityResponse, MetricAggregateResponse } from "@/lib/types";
 
 // ── CpuGauge ─────────────────────────────────────────────────────────────────
@@ -240,45 +238,27 @@ function ServerResourceStrip() {
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function MetricsPage() {
-  const { user, loading } = useAuth();
-  const router = useRouter();
-  const { connected } = useWebSocket();
   const agentMetrics = useAgentMetrics();
 
   const [capacity, setCapacity] = useState<CapacityResponse | null>(null);
   const [history, setHistory] = useState<MetricAggregateResponse[]>([]);
 
   useEffect(() => {
-    if (!loading && !user) router.push("/login");
-  }, [loading, user, router]);
-
-  useEffect(() => {
-    if (!user) return;
     apiFetch<CapacityResponse>("/server/capacity").then(setCapacity).catch(() => {});
     apiFetch<MetricAggregateResponse[]>("/metrics/history?limit=60")
       .then(setHistory)
       .catch(() => {});
-  }, [user]);
-
-  if (loading || !user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-950">
-        <p className="text-gray-400">Loading…</p>
-      </div>
-    );
-  }
+  }, []);
 
   return (
-    <main className="min-h-screen bg-gray-950 p-8">
+    <AppShell>
+    <div className="p-8">
       <div className="max-w-6xl mx-auto">
         <header className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-white">Server Metrics</h1>
             <p className="text-sm text-gray-400 mt-1">Real-time host and container telemetry</p>
           </div>
-          <a href="/" className="text-sm text-gray-400 hover:text-white transition-colors">
-            ← Dashboard
-          </a>
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -411,6 +391,7 @@ export default function MetricsPage() {
           </div>
         </div>
       </div>
-    </main>
+    </div>
+    </AppShell>
   );
 }

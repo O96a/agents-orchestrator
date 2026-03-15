@@ -6,9 +6,8 @@
  */
 
 import { useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
-import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
+import { AppShell } from "@/components/AppShell";
 import type { AgentResponse, AgentStatus } from "@/lib/types";
 
 const STATUS_COLORS: Record<AgentStatus, string> = {
@@ -170,21 +169,13 @@ function HistoryModal({
 }
 
 export default function AgentsPage() {
-  const { user, loading } = useAuth();
-  const router = useRouter();
-
   const [agents, setAgents] = useState<AgentResponse[]>([]);
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [historyAgent, setHistoryAgent] = useState<AgentResponse | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!loading && !user) router.push("/login");
-  }, [loading, user, router]);
-
   const fetchAgents = useCallback(async () => {
-    if (!user) return;
     setFetching(true);
     try {
       const data = await apiFetch<AgentResponse[]>("/agents");
@@ -194,7 +185,7 @@ export default function AgentsPage() {
     } finally {
       setFetching(false);
     }
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     fetchAgents();
@@ -222,18 +213,9 @@ export default function AgentsPage() {
   const pausedCount = agents.filter((a) => a.status === "paused").length;
   const errorCount = agents.filter((a) => a.status === "error").length;
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-950">
-        <p className="text-gray-400">Loading…</p>
-      </div>
-    );
-  }
-
-  if (!user) return null;
-
   return (
-    <main className="min-h-screen bg-gray-950 p-8">
+    <AppShell>
+    <div className="p-8">
       <div className="max-w-7xl mx-auto">
         <header className="mb-6 flex items-center justify-between">
           <div>
@@ -255,9 +237,6 @@ export default function AgentsPage() {
               className="text-sm px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"
             >
               + Spawn Agent
-            </a>
-            <a href="/" className="text-sm text-gray-400 hover:text-white self-center">
-              ← Dashboard
             </a>
           </div>
         </header>
@@ -312,6 +291,7 @@ export default function AgentsPage() {
       {historyAgent && (
         <HistoryModal agent={historyAgent} onClose={() => setHistoryAgent(null)} />
       )}
-    </main>
+    </div>
+    </AppShell>
   );
 }

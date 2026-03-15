@@ -12,7 +12,7 @@ from core.config import settings
 from core.database import engine
 from core.docker_client import close_docker, get_docker
 from core.redis_client import close_redis, get_redis
-from routers import agents, auth, metrics, orchestrator, templates
+from routers import agent_streams, agents, auth, metrics, orchestrator, settings, templates, users
 from schemas.common import HealthResponse
 from services import metrics_collector, ollama_client, template_registry
 
@@ -60,8 +60,11 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(templates.router)
 app.include_router(agents.router)
+app.include_router(agent_streams.router)
 app.include_router(metrics.router)
 app.include_router(orchestrator.router)
+app.include_router(users.router)
+app.include_router(settings.router)
 
 # ── Health ────────────────────────────────────────────────────────────────────
 

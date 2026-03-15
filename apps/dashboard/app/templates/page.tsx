@@ -6,9 +6,8 @@
  */
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
+import { AppShell } from "@/components/AppShell";
 import type { TemplateDetailResponse, TemplateResponse } from "@/lib/types";
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -225,9 +224,6 @@ function SpawnDialog({
 }
 
 export default function TemplatesPage() {
-  const { user, loading } = useAuth();
-  const router = useRouter();
-
   const [templates, setTemplates] = useState<TemplateResponse[]>([]);
   const [fetching, setFetching] = useState(true);
   const [category, setCategory] = useState<string>("all");
@@ -236,15 +232,10 @@ export default function TemplatesPage() {
   const [spawnSuccess, setSpawnSuccess] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) router.push("/login");
-  }, [loading, user, router]);
-
-  useEffect(() => {
-    if (!user) return;
     apiFetch<TemplateResponse[]>("/templates")
       .then(setTemplates)
       .finally(() => setFetching(false));
-  }, [user]);
+  }, []);
 
   const categories = ["all", ...Array.from(new Set(templates.map((t) => t.category)))];
 
@@ -260,27 +251,17 @@ export default function TemplatesPage() {
     }
   };
 
-  if (loading || fetching) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-950">
-        <p className="text-gray-400">Loading templates…</p>
-      </div>
-    );
-  }
-
-  if (!user) return null;
-
   return (
-    <main className="min-h-screen bg-gray-950 p-8">
+    <AppShell>
+    <div className="p-8">
       <div className="max-w-6xl mx-auto">
         <header className="mb-6 flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-white">Template Browser</h1>
             <p className="text-sm text-gray-400 mt-1">
-              {templates.length} built-in agent template{templates.length !== 1 ? "s" : ""}
+              {fetching ? "Loading…" : `${templates.length} built-in agent template${templates.length !== 1 ? "s" : ""}`}
             </p>
           </div>
-          <a href="/" className="text-sm text-gray-400 hover:text-white">← Dashboard</a>
         </header>
 
         {spawnSuccess && (
@@ -395,6 +376,7 @@ export default function TemplatesPage() {
           }}
         />
       )}
-    </main>
+    </div>
+    </AppShell>
   );
 }

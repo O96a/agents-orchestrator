@@ -14,10 +14,10 @@
  */
 
 import { useEffect, useRef, useState, FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import { useAuth } from "@/hooks/useAuth";
 import { useOrchestrator } from "@/hooks/useOrchestrator";
-import type { OrchestratorMessage, OrchestratorSessionSummary } from "@/hooks/useOrchestrator";
+import { AppShell } from "@/components/AppShell";
+import type { OrchestratorMessage } from "@/hooks/useOrchestrator";
+import type { OrchestratorSessionSummary } from "@/lib/types";
 
 // ── Simple markdown renderer (bold, code, bullets) ───────────────────────────
 
@@ -115,8 +115,6 @@ function SessionItem({
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function OrchestratorPage() {
-  const { user, loading: authLoading } = useAuth();
-  const router = useRouter();
   const {
     messages,
     sessions,
@@ -135,11 +133,6 @@ export default function OrchestratorPage() {
   const [input, setInput] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-
-  // Auth guard
-  useEffect(() => {
-    if (!authLoading && !user) router.replace("/login");
-  }, [user, authLoading, router]);
 
   // Load sessions on mount
   useEffect(() => {
@@ -167,16 +160,9 @@ export default function OrchestratorPage() {
     }
   };
 
-  if (authLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-gray-950">
-        <div className="text-gray-500 text-sm">Loading…</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex h-screen bg-gray-950 text-gray-100 overflow-hidden">
+    <AppShell>
+    <div className="flex h-full bg-gray-950 text-gray-100 overflow-hidden">
       {/* ── Sidebar ── */}
       <aside className="w-60 shrink-0 border-r border-gray-800 flex flex-col bg-gray-900">
         {/* Header */}
@@ -222,15 +208,7 @@ export default function OrchestratorPage() {
           )}
         </div>
 
-        {/* Back link */}
-        <div className="px-4 py-3 border-t border-gray-800">
-          <button
-            onClick={() => router.push("/")}
-            className="text-xs text-gray-500 hover:text-gray-300 transition-colors"
-          >
-            ← Dashboard
-          </button>
-        </div>
+        {/* Back link removed — sidebar handles navigation */}
       </aside>
 
       {/* ── Chat area ── */}
@@ -341,5 +319,6 @@ export default function OrchestratorPage() {
         </form>
       </main>
     </div>
+    </AppShell>
   );
 }
