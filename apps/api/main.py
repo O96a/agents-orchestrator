@@ -15,6 +15,7 @@ from core.redis_client import close_redis, get_redis
 from routers import agent_streams, agents, auth, metrics, orchestrator, settings, templates, users
 from routers.pipelines import router as pipelines_router, templates_router as pipeline_templates_router, ws_router as pipelines_ws_router
 from routers.tasks import router as tasks_router
+from routers.webhooks import router as webhooks_router, internal_router as internal_webhooks_router
 from schemas.common import HealthResponse
 from services import metrics_collector, ollama_client, template_registry
 from workers import agent_worker, pipeline_monitor
@@ -31,8 +32,13 @@ async def lifespan(app: FastAPI):
     metrics_collector.start_collector()           # 1-second metric loop
     pipeline_monitor.start_monitor()              # 5-second pipeline poll
     await agent_worker.start_pool()               # Phase 7: agent worker pool
+    # Phase 8: channel integrations
+    from channels.telegram_adapter import start_telegram_bot
+    await start_telegram_bot()
     yield
     # Shutdown
+    from channels.telegram_adapter import stop_telegram_bot
+    await stop_telegram_bot()
     await agent_worker.stop_pool()
     await metrics_collector.stop_collector()
     await pipeline_monitor.stop_monitor()
@@ -76,6 +82,8 @@ app.include_router(metrics.router)
 app.include_router(orchestrator.router)
 app.include_router(users.router)
 app.include_router(settings.router)
+app.include_router(webhooks_router)
+app.include_router(internal_webhooks_router)
 
 # ── Health ────────────────────────────────────────────────────────────────────
 
