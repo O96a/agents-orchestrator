@@ -4,6 +4,7 @@ models/__init__.py — Import all models so Alembic autogenerate detects them.
 
 from models.agent import Agent, AgentVersion
 from models.event import Event
+from models.metric import MetricAggregate
 from models.message import Message
 from models.orchestrator import AgentMetric, OrchestratorSession
 from models.pipeline import Pipeline, PipelineTemplate
@@ -29,4 +30,5 @@ __all__ = [
     "Webhook",
     "ToolPlugin",
     "SystemSetting",
+    "MetricAggregate",
 ]

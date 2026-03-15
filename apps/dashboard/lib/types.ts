@@ -93,3 +93,88 @@ export interface AgentSpawnRequest {
   config_override: Record<string, unknown>;
 }
 
+// ── Metric types (Phase 3) ────────────────────────────────────────────────────
+
+export interface CpuMetric {
+  total: number;
+  cores: number[];
+}
+
+export interface MemoryMetric {
+  total_gb: number;
+  used_gb: number;
+  free_gb: number;
+  swap_pct: number;
+}
+
+export interface DiskMetric {
+  total_gb: number;
+  used_gb: number;
+  free_gb: number;
+  read_mbs: number;
+  write_mbs: number;
+}
+
+export interface NetworkMetric {
+  sent_mbs: number;
+  recv_mbs: number;
+  errors: number;
+}
+
+export interface ServerMetric {
+  cpu: CpuMetric;
+  memory: MemoryMetric;
+  disk: DiskMetric;
+  network: NetworkMetric;
+  agents_running: number;
+  agents_max: number;
+}
+
+export interface AgentMetricFrame {
+  id: string;
+  name: string;
+  template: string;
+  status: string;
+  mode: string;
+  cpu_pct: number;
+  mem_mb: number;
+  mem_limit_mb: number;
+  net_in_kbs: number;
+  net_out_kbs: number;
+  last_heartbeat: number | null;
+  uptime_seconds: number;
+  task_count: number;
+  current_task: string | null;
+}
+
+export interface MetricFrame {
+  type: "metric_frame" | "ping";
+  ts: number;
+  server: ServerMetric;
+  agents: AgentMetricFrame[];
+}
+
+export interface TemplateCapacity {
+  max_spawnable: number;
+  recommended: number;
+  reason: string;
+}
+
+export interface CapacityResponse {
+  server: Record<string, number>;
+  running_agents: number;
+  max_agents: number;
+  recommendations: Record<string, TemplateCapacity>;
+}
+
+export interface MetricAggregateResponse {
+  id: string;
+  bucket_time: string;
+  cpu_avg_pct: number;
+  ram_used_gb: number;
+  disk_free_gb: number;
+  net_sent_mbs: number;
+  net_recv_mbs: number;
+  agents_running: number;
+}
+

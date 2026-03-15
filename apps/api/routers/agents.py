@@ -22,7 +22,7 @@ from schemas.agent import (
     AgentUpdate,
     AgentVersionResponse,
 )
-from services import agent_manager, template_registry
+from services import agent_manager, resource_guard, template_registry
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
@@ -73,8 +73,21 @@ async def spawn_agent(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Agent:
-    """Spawn an agent from a template (Docker container provisioning)."""
+    """Spawn an agent from a template (Docker container provisioning).
+
+    Runs a full resource pre-flight check before creating the container.
+    Returns 409 Conflict with details when the guard blocks the request.
+    """
     template = _require_template(payload.template_name)
+
+    # Resource guard pre-flight (Task 3.5)
+    guard = await resource_guard.pre_flight_check(template, count=payload.count)
+    if not guard.allowed:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"reason": guard.reason, "detail": guard.detail},
+        )
+
     return await agent_manager.spawn_agent(db, payload, template, current_user.id)
 
 
