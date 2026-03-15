@@ -1,0 +1,122 @@
+"""
+core/config.py — Pydantic settings: loads all env vars with defaults and validation.
+Task 1.3
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # --- General ---
+    app_name: str = "agentic-lab"
+    app_env: Literal["development", "production"] = "development"
+    debug: bool = True
+    log_level: Literal["debug", "info", "warning", "error"] = "info"
+
+    # --- API Server ---
+    api_host: str = "0.0.0.0"
+    api_port: int = 8000
+    api_workers: int = 4
+    cors_origins: str = "http://localhost:3000"
+
+    @field_validator("cors_origins")
+    @classmethod
+    def parse_cors(cls, v: str) -> list[str]:
+        return [origin.strip() for origin in v.split(",") if origin.strip()]
+
+    # --- Authentication ---
+    secret_key: str = "change-me-to-a-64-char-random-string"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 1440  # 24 hours
+    admin_email: str = "admin@agentic-lab.local"
+    admin_password: str = "change-me"
+
+    # --- PostgreSQL ---
+    database_url: str = "postgresql+asyncpg://agentic:agentic@postgres:5432/agentic_lab"
+    db_pool_size: int = 20
+    db_max_overflow: int = 10
+
+    # --- Redis ---
+    redis_url: str = "redis://redis:6379/0"
+    redis_metrics_channel: str = "metrics:live"
+    redis_task_queue: str = "tasks:queue"
+    redis_session_ttl: int = 86400  # 24 hours
+
+    # --- Docker ---
+    docker_socket: str = "/var/run/docker.sock"
+    agent_network_isolated: str = "agentic-isolated"
+    agent_network_collab: str = "agentic-collab"
+    agent_data_dir: str = "/var/lib/agentic-lab/agents"
+
+    # --- Resource Guard Thresholds ---
+    guard_max_agents: int = 20
+    guard_min_free_ram_mb: int = 512
+    guard_max_cpu_load_pct: float = 80.0
+    guard_min_free_disk_gb: float = 5.0
+    guard_headroom_pct: float = 30.0
+
+    # --- Ollama ---
+    ollama_host: str = "https://api.ollama.com"
+    ollama_orchestrator_model: str = "llama3.2"
+    ollama_agent_model: str = "llama3.2"
+    ollama_fallback_model: str = "mistral"
+    ollama_timeout: int = 30
+    ollama_max_retries: int = 3
+
+    # --- Channels ---
+    whatsapp_enabled: bool = False
+    whatsapp_sidecar_url: str = "http://whatsapp-sidecar:3002"
+    whatsapp_admin_jid: str = ""
+    whatsapp_trigger_word: str = "@agentic"
+
+    telegram_enabled: bool = False
+    telegram_bot_token: str = ""
+    telegram_admin_chat_id: str = ""
+
+    webhook_secret: str = "change-me-webhook-secret"
+
+    # --- Notifications ---
+    notify_pipeline_complete: str = "dashboard,telegram"
+    notify_pipeline_failed: str = "dashboard,telegram,whatsapp"
+    notify_system_alert: str = "dashboard,telegram"
+    quiet_hours_start: str = "22:00"
+    quiet_hours_end: str = "07:00"
+
+    # --- Prometheus & Grafana ---
+    prometheus_port: int = 9090
+    grafana_port: int = 3001
+    grafana_admin_password: str = "change-me"
+
+    # --- Dashboard ---
+    next_public_api_url: str = "http://localhost:8000"
+    next_public_ws_url: str = "ws://localhost:8000"
+
+    # --- Production ---
+    domain: str = "agentic-lab.yourdomain.com"
+    caddy_email: str = "admin@yourdomain.com"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """Return parsed CORS origins as a list."""
+        if isinstance(self.cors_origins, list):
+            return self.cors_origins
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

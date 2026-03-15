@@ -1,0 +1,32 @@
+"""
+models/__init__.py — Import all models so Alembic autogenerate detects them.
+"""
+
+from models.agent import Agent, AgentVersion
+from models.event import Event
+from models.message import Message
+from models.orchestrator import AgentMetric, OrchestratorSession
+from models.pipeline import Pipeline, PipelineTemplate
+from models.plugin import SystemSetting, ToolPlugin
+from models.schedule import Schedule
+from models.task import Task
+from models.user import APIKey, User
+from models.webhook import Webhook
+
+__all__ = [
+    "User",
+    "APIKey",
+    "Agent",
+    "AgentVersion",
+    "Pipeline",
+    "PipelineTemplate",
+    "Task",
+    "Event",
+    "AgentMetric",
+    "Schedule",
+    "Message",
+    "OrchestratorSession",
+    "Webhook",
+    "ToolPlugin",
+    "SystemSetting",
+]

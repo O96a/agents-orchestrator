@@ -1,0 +1,79 @@
+"""
+main.py — FastAPI app factory with lifespan events, CORS middleware, /health endpoint.
+Task 1.2
+"""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from core.config import settings
+from core.database import engine
+from core.docker_client import close_docker, get_docker
+from core.redis_client import close_redis, get_redis
+from routers import auth
+from schemas.common import HealthResponse
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan: startup and shutdown hooks."""
+    # Startup
+    await get_redis()          # warm up Redis pool
+    get_docker()               # warm up Docker client
+    yield
+    # Shutdown
+    await close_redis()
+    close_docker()
+    await engine.dispose()
+
+
+app = FastAPI(
+    title="Agentic Lab API",
+    description="Unified Agent Operations Platform",
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url="/docs",
+    redoc_url="/redoc",
+)
+
+# ── CORS ──────────────────────────────────────────────────────────────────────
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ── Routers ───────────────────────────────────────────────────────────────────
+
+app.include_router(auth.router)
+
+# ── Health ────────────────────────────────────────────────────────────────────
+
+
+@app.get("/health", response_model=HealthResponse, tags=["system"])
+async def health_check() -> HealthResponse:
+    """Public health endpoint — returns 200 when the API is running."""
+    from core.docker_client import ping as docker_ping
+    from core.redis_client import ping as redis_ping
+
+    redis_ok = await redis_ping()
+    docker_ok = docker_ping()
+
+    return HealthResponse(
+        status="ok",
+        services={
+            "api": "ok",
+            "redis": "ok" if redis_ok else "unreachable",
+            "docker": "ok" if docker_ok else "unreachable",
+        },
+    )
+
+
+@app.get("/", include_in_schema=False)
+async def root():
+    return {"name": settings.app_name, "version": "1.0.0", "docs": "/docs"}
