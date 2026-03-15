@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -134,12 +134,12 @@ async def list_api_keys(
     return list(result.scalars().all())
 
 
-@router.delete("/api-keys/{key_id}", status_code=204)
+@router.delete("/api-keys/{key_id}", status_code=204, response_class=Response)
 async def revoke_api_key(
     key_id: uuid.UUID,
     current_user: Annotated[User, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> None:
+) -> Response:
     """Revoke (deactivate) an API key (admin only)."""
     result = await db.execute(select(APIKey).where(APIKey.id == key_id))
     api_key = result.scalar_one_or_none()
@@ -147,3 +147,4 @@ async def revoke_api_key(
         raise HTTPException(status_code=404, detail="API key not found")
     api_key.is_active = False
     await db.commit()
+    return Response(status_code=204)

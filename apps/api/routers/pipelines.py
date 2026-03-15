@@ -19,7 +19,7 @@ import logging
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Depends, HTTPException, Response, WebSocket, WebSocketDisconnect, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -185,12 +185,12 @@ async def get_pipeline(
     return await _get_pipeline_or_404(pipeline_id, db)
 
 
-@router.delete("/{pipeline_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{pipeline_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
 async def cancel_pipeline(
     pipeline_id: uuid.UUID,
     _: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> None:
+) -> Response:
     """Cancel a running or pending pipeline."""
     pipeline = await _get_pipeline_or_404(pipeline_id, db)
     if pipeline.status in ("completed", "cancelled", "failed"):
@@ -199,6 +199,7 @@ async def cancel_pipeline(
             detail=f"Cannot cancel a pipeline with status '{pipeline.status}'",
         )
     await pipeline_engine.cancel_pipeline(pipeline, db)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/{pipeline_id}/rerun", response_model=PipelineResponse)

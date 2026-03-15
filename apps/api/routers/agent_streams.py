@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Annotated, AsyncGenerator
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -200,16 +200,17 @@ async def _exec_agent_message(agent: Agent, message: str) -> str:
     return await loop.run_in_executor(None, _exec)
 
 
-@router.delete("/{agent_id}/chat", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{agent_id}/chat", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
 async def clear_agent_chat(
     agent_id: uuid.UUID,
     _: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> None:
+) -> Response:
     """Clear chat history for an agent."""
     await _get_agent_or_404(agent_id, db)
     redis = await get_redis()
     await redis.delete(f"{_CHAT_KEY_PREFIX}{agent_id}")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 # ── Agent Memory Viewer (Task 5.9) ────────────────────────────────────────────

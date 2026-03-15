@@ -6,7 +6,7 @@ Phase 5, Task 5.12
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -108,25 +108,26 @@ async def update_user(
     return user
 
 
-@router.post("/{user_id}/change-password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{user_id}/change-password", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
 async def change_user_password(
     user_id: uuid.UUID,
     payload: UserPasswordChange,
     _: Annotated[User, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> None:
+) -> Response:
     """Change a user's password (admin only)."""
     user = await _get_user_or_404(user_id, db)
     user.password_hash = hash_password(payload.new_password)
     await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
 async def deactivate_user(
     user_id: uuid.UUID,
     current_user: Annotated[User, Depends(require_admin)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> None:
+) -> Response:
     """Deactivate (soft-delete) a user (admin only). Cannot deactivate yourself."""
     if user_id == current_user.id:
         raise HTTPException(
@@ -136,3 +137,4 @@ async def deactivate_user(
     user = await _get_user_or_404(user_id, db)
     user.status = "deactivated"
     await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

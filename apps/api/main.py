@@ -12,7 +12,7 @@ from core.config import settings
 from core.database import engine
 from core.docker_client import close_docker, get_docker
 from core.redis_client import close_redis, get_redis
-from routers import agent_streams, agents, auth, metrics, orchestrator, settings, templates, users
+from routers import agent_streams, agents, auth, metrics, orchestrator, settings as settings_router, templates, users
 from routers.pipelines import router as pipelines_router, templates_router as pipeline_templates_router, ws_router as pipelines_ws_router
 from routers.tasks import router as tasks_router
 from routers.webhooks import router as webhooks_router, internal_router as internal_webhooks_router
@@ -81,7 +81,7 @@ app.include_router(agent_streams.router)
 app.include_router(metrics.router)
 app.include_router(orchestrator.router)
 app.include_router(users.router)
-app.include_router(settings.router)
+app.include_router(settings_router.router)
 app.include_router(webhooks_router)
 app.include_router(internal_webhooks_router)
 

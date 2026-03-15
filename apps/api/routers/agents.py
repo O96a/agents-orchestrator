@@ -6,7 +6,7 @@ Task 2.10
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -113,17 +113,18 @@ async def update_agent(
     return await agent_manager.upgrade_agent(db, agent, template, payload)
 
 
-@router.delete("/{agent_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{agent_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
 async def delete_agent(
     agent_id: uuid.UUID,
     _: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> None:
+) -> Response:
     """Stop container and permanently delete the agent record."""
     agent = await _get_agent_or_404(agent_id, db)
     await agent_manager.stop_agent(db, agent)
     await db.delete(agent)
     await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 # ── Container lifecycle actions ───────────────────────────────────────────────
