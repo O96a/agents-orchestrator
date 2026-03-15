@@ -12,8 +12,9 @@ from core.config import settings
 from core.database import engine
 from core.docker_client import close_docker, get_docker
 from core.redis_client import close_redis, get_redis
-from routers import auth
+from routers import agents, auth, templates
 from schemas.common import HealthResponse
+from services import template_registry
 
 
 @asynccontextmanager
@@ -22,8 +23,11 @@ async def lifespan(app: FastAPI):
     # Startup
     await get_redis()          # warm up Redis pool
     get_docker()               # warm up Docker client
+    template_registry.refresh_cache()           # load YAML templates
+    template_registry.start_watcher(interval=30)  # watch for changes
     yield
     # Shutdown
+    template_registry.stop_watcher()
     await close_redis()
     close_docker()
     await engine.dispose()
@@ -51,6 +55,8 @@ app.add_middleware(
 # ── Routers ───────────────────────────────────────────────────────────────────
 
 app.include_router(auth.router)
+app.include_router(templates.router)
+app.include_router(agents.router)
 
 # ── Health ────────────────────────────────────────────────────────────────────
 
