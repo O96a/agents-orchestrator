@@ -14,11 +14,12 @@ from core.docker_client import close_docker, get_docker
 from core.redis_client import close_redis, get_redis
 from routers import agent_streams, agents, auth, metrics, orchestrator, settings as settings_router, templates, users
 from routers.pipelines import router as pipelines_router, templates_router as pipeline_templates_router, ws_router as pipelines_ws_router
+from routers.plugins import router as plugins_router
 from routers.tasks import router as tasks_router
 from routers.webhooks import router as webhooks_router, internal_router as internal_webhooks_router
 from schemas.common import HealthResponse
 from services import metrics_collector, ollama_client, template_registry
-from services import heartbeat_monitor
+from services import heartbeat_monitor, plugin_manager
 from workers import agent_worker, pipeline_monitor, alert_engine, report_generator, event_archiver
 
 
@@ -30,6 +31,8 @@ async def lifespan(app: FastAPI):
     get_docker()                                   # warm up Docker client
     template_registry.refresh_cache()             # load YAML templates
     template_registry.start_watcher(interval=30)  # watch for changes
+    await plugin_manager.discover_and_load()      # Phase 11: load plugins
+    plugin_manager.start_watcher()                # Phase 11: hot-reload watcher
     metrics_collector.start_collector()           # 1-second metric loop
     pipeline_monitor.start_monitor()              # 5-second pipeline poll
     await agent_worker.start_pool()               # Phase 7: agent worker pool
@@ -53,6 +56,7 @@ async def lifespan(app: FastAPI):
     await heartbeat_monitor.stop_monitor()
     await metrics_collector.stop_collector()
     await pipeline_monitor.stop_monitor()
+    plugin_manager.stop_watcher()                # Phase 11
     await ollama_client.close_client()
     template_registry.stop_watcher()
     await close_redis()
@@ -93,6 +97,7 @@ app.include_router(metrics.router)
 app.include_router(orchestrator.router)
 app.include_router(users.router)
 app.include_router(settings_router.router)
+app.include_router(plugins_router)
 app.include_router(webhooks_router)
 app.include_router(internal_webhooks_router)
 

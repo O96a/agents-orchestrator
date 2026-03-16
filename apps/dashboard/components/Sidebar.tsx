@@ -25,6 +25,7 @@ import {
   BarChart3,
   FileCode,
   Zap,
+  Puzzle,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAuth } from "@/hooks/useAuth";
@@ -40,6 +41,7 @@ const NAV_ITEMS = [
   { href: "/pipelines/builder", label: "DAG Builder", icon: Hammer },
   { href: "/templates", label: "Templates", icon: FileCode },
   { href: "/templates/editor", label: "Template Editor", icon: FileCode },
+  { href: "/plugins", label: "Plugins", icon: Puzzle },
   { href: "/settings", label: "Settings", icon: Settings },
   { href: "/users", label: "Users", icon: Users },
 ];
