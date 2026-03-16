@@ -229,3 +229,72 @@ async def get_agent_history(
         .order_by(AgentVersion.version.desc())
     )
     return list(result.scalars().all())
+
+
+# ── Agent memory endpoints (Phase 9, Task 9.13) ───────────────────────────────
+
+
+from datetime import datetime, timezone
+from pydantic import BaseModel
+
+
+class AgentMemoryResponse(BaseModel):
+    agent_id: str
+    content: str
+    updated_at: str | None
+
+
+class AgentMemoryUpdate(BaseModel):
+    content: str
+
+
+@router.get("/{agent_id}/memory", response_model=AgentMemoryResponse)
+async def get_agent_memory(
+    agent_id: uuid.UUID,
+    _: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AgentMemoryResponse:
+    """Retrieve the MEMORY.md content stored for an agent."""
+    agent = await _get_agent_or_404(agent_id, db)
+    meta = agent.metadata_ or {}
+    return AgentMemoryResponse(
+        agent_id=str(agent_id),
+        content=meta.get("memory_content", "# Agent Memory\n\nNo memory recorded yet.\n"),
+        updated_at=meta.get("memory_updated_at"),
+    )
+
+
+@router.put("/{agent_id}/memory", response_model=AgentMemoryResponse)
+async def update_agent_memory(
+    agent_id: uuid.UUID,
+    payload: AgentMemoryUpdate,
+    _: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AgentMemoryResponse:
+    """Update the MEMORY.md content for an agent (stored in metadata_)."""
+    agent = await _get_agent_or_404(agent_id, db)
+    meta = dict(agent.metadata_ or {})
+    meta["memory_content"] = payload.content
+    meta["memory_updated_at"] = datetime.now(timezone.utc).isoformat()
+    agent.metadata_ = meta
+    db.add(agent)
+    await db.commit()
+    await db.refresh(agent)
+    return AgentMemoryResponse(
+        agent_id=str(agent_id),
+        content=meta["memory_content"],
+        updated_at=meta["memory_updated_at"],
+    )
+
+
+# ── Available Ollama models (Phase 9, Task 9.9) ───────────────────────────────
+
+
+@router.get("/models/available", response_model=list[str], tags=["agents"])
+async def list_available_models(
+    _: Annotated[User, Depends(get_current_user)],
+) -> list[str]:
+    """Return the list of Ollama models available on the server."""
+    from services import ollama_client
+    return await ollama_client.list_models()
+

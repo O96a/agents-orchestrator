@@ -64,8 +64,11 @@ class TaskPlan(BaseModel):
 class OrchestratorChatRequest(BaseModel):
     """POST /orchestrator/chat payload."""
 
+    model_config = {"protected_namespaces": ()}
+
     session_id: uuid.UUID | None = None  # null → create new session
     message: str
+    model_override: str | None = None  # Phase 9: optional model override for comparison
 
 
 class OrchestratorChatResponse(BaseModel):

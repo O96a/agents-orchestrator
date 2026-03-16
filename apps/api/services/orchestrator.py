@@ -537,6 +537,7 @@ async def chat(
     user_id: uuid.UUID,
     user_message: str,
     db: AsyncSession,
+    model_override: str | None = None,
 ) -> OrchestratorChatResponse:
     """
     Main orchestrator chat method — full conversational flow:
@@ -602,9 +603,22 @@ async def chat(
         for m in messages[:-1]:
             llm_messages.append({"role": m["role"], "content": m["content"]})
         llm_messages.append({"role": "user", "content": user_message})
-        assistant_text, model_used, used_fallback = await ollama_client.chat_with_fallback(
-            llm_messages, temperature=0.7
-        )
+        if model_override:
+            # Phase 9: direct model call, no fallback chain (comparison mode)
+            try:
+                assistant_text = await ollama_client.chat(
+                    llm_messages, model=model_override, temperature=0.7
+                )
+                model_used = model_override
+            except Exception as exc:
+                logger.warning("model_override '%s' failed: %s", model_override, exc)
+                assistant_text, model_used, used_fallback = await ollama_client.chat_with_fallback(
+                    llm_messages, temperature=0.7
+                )
+        else:
+            assistant_text, model_used, used_fallback = await ollama_client.chat_with_fallback(
+                llm_messages, temperature=0.7
+            )
 
     # 4. Persist
     messages.append({"role": "assistant", "content": assistant_text})

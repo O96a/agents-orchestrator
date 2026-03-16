@@ -21,6 +21,10 @@ import {
   LogOut,
   Moon,
   Sun,
+  Hammer,
+  BarChart3,
+  FileCode,
+  Zap,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAuth } from "@/hooks/useAuth";
@@ -28,9 +32,14 @@ import { useAuth } from "@/hooks/useAuth";
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/agents", label: "Agents", icon: Bot },
+  { href: "/agents/compare", label: "Model Compare", icon: Zap },
   { href: "/metrics", label: "Metrics", icon: Activity },
+  { href: "/metrics/history", label: "Metrics History", icon: BarChart3 },
   { href: "/orchestrator", label: "Orchestrator", icon: MessageSquare },
   { href: "/pipelines", label: "Pipelines", icon: GitBranch },
+  { href: "/pipelines/builder", label: "DAG Builder", icon: Hammer },
+  { href: "/templates", label: "Templates", icon: FileCode },
+  { href: "/templates/editor", label: "Template Editor", icon: FileCode },
   { href: "/settings", label: "Settings", icon: Settings },
   { href: "/users", label: "Users", icon: Users },
 ];

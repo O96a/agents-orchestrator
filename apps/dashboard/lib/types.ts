@@ -293,6 +293,39 @@ export interface PipelineUpdateEvent {
   ts: number;
 }
 
+// ── DAG Builder types (Phase 9) ──────────────────────────────────────────────
+
+export interface DagNodeData {
+  role: string;
+  description: string;
+  priority: number;
+  agentId?: string;
+  [key: string]: unknown; // ReactFlow requires index signature
+}
+
+export interface DagEdgeMeta {
+  isFeedback: boolean;
+}
+
+export interface AgentMemoryResponse {
+  agent_id: string;
+  content: string;
+  updated_at: string | null;
+}
+
+export interface ModelCompareRequest {
+  prompt: string;
+  model: string;
+  agent_model?: string;
+}
+
+export interface ModelCompareResult {
+  model: string;
+  output: string;
+  duration_ms: number;
+  error?: string;
+}
+
 // ── WebSocket streaming token events ─────────────────────────────────────────
 
 export interface WsTokenEvent {

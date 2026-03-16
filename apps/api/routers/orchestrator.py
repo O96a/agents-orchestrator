@@ -63,6 +63,7 @@ async def orchestrator_chat(
             user_id=current_user.id,
             user_message=payload.message,
             db=db,
+            model_override=payload.model_override,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
