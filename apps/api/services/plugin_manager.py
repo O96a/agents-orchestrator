@@ -30,8 +30,9 @@ from plugins.base import BasePlugin, PluginError
 
 logger = logging.getLogger(__name__)
 
-# Resolve plugins/ dir relative to repo root (four levels up from this file)
-_PLUGINS_DIR = Path(__file__).parents[3] / "plugins"
+# Resolve plugins/ dir: use PLUGINS_DIR env var if set, else resolve relative to repo root
+import os as _os
+_PLUGINS_DIR = Path(_os.environ.get("PLUGINS_DIR", "")) if _os.environ.get("PLUGINS_DIR") else Path(__file__).parents[3] / "plugins"
 
 # In-memory registry: name → plugin instance
 _registry: dict[str, BasePlugin] = {}

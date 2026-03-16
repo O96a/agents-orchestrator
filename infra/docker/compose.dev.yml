@@ -1,14 +1,26 @@
+# infra/docker/compose.dev.yml — Development Docker Compose.
+# Standardized for CodeSmith-Ops v5.0
+# Usage: docker compose -f infra/docker/compose.dev.yml up -d
+
+name: agentic-lab-dev
+
+networks:
+  internal:
+    driver: bridge
+
 services:
   # ── FastAPI backend ─────────────────────────────────────────────
   api:
     build:
       context: ../../apps/api
       dockerfile: Dockerfile
-    container_name: agentic-api
+    container_name: agentic-api-dev
     ports:
-      - "8000:8000"
+      - "8002:8000"
     volumes:
       - ../../apps/api:/app
+      - ../../plugins:/app/plugins
+      - ../../templates:/app/templates
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
       - APP_ENV=development
@@ -16,6 +28,14 @@ services:
       - DATABASE_URL=postgresql+asyncpg://agentic:agentic@postgres:5432/agentic_lab
       - REDIS_URL=redis://redis:6379/0
       - DOCKER_SOCKET=/var/run/docker.sock
+      - SECRET_KEY=${SECRET_KEY:-change-me-to-a-64-char-random-string}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@agentic-lab.local}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-change-me}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3002,https://agent-lab.mehaisi.com}
+      - DOMAIN=${DOMAIN:-agent-lab.mehaisi.com}
+      - TEMPLATES_DIR=/app/templates/agents
+      - PIPELINE_TEMPLATES_DIR=/app/templates/pipelines
+      - PLUGINS_DIR=/app/plugins
     env_file:
       - ../../.env
     depends_on:
@@ -25,58 +45,58 @@ services:
         condition: service_healthy
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
     networks:
-      - agentic-internal
+      - internal
 
   # ── Next.js dashboard ───────────────────────────────────────────
   dashboard:
     build:
       context: ../../apps/dashboard
-      dockerfile: Dockerfile
-    container_name: agentic-dashboard
+      dockerfile: Dockerfile.dev
+    container_name: agentic-dashboard-dev
     ports:
-      - "3000:3000"
+      - "3002:3000"
     volumes:
       - ../../apps/dashboard:/app
       - /app/node_modules
       - /app/.next
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
-      - NEXT_PUBLIC_WS_URL=ws://localhost:8000
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8002}
+      - NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL:-ws://localhost:8002}
     env_file:
       - ../../.env
     depends_on:
       - api
     networks:
-      - agentic-internal
+      - internal
 
   # ── PostgreSQL ──────────────────────────────────────────────────
   postgres:
     image: postgres:16-alpine
-    container_name: agentic-postgres
+    container_name: agentic-postgres-dev
     ports:
-      - "5432:5432"
+      - "5438:5432"  # Assigned slot from PORT REGISTRY
     environment:
       POSTGRES_USER: agentic
       POSTGRES_PASSWORD: agentic
       POSTGRES_DB: agentic_lab
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data_dev:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U agentic -d agentic_lab"]
       interval: 5s
       timeout: 5s
       retries: 10
     networks:
-      - agentic-internal
+      - internal
 
   # ── Redis ────────────────────────────────────────────────────────
   redis:
     image: redis:7-alpine
-    container_name: agentic-redis
+    container_name: agentic-redis-dev
     ports:
-      - "6379:6379"
+      - "6372:6379"  # Assigned slot from PORT REGISTRY
     volumes:
-      - redis_data:/data
+      - redis_data_dev:/data
     command: redis-server --appendonly yes
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -84,29 +104,29 @@ services:
       timeout: 3s
       retries: 10
     networks:
-      - agentic-internal
+      - internal
 
   # ── Prometheus ──────────────────────────────────────────────────
   prometheus:
     image: prom/prometheus:latest
-    container_name: agentic-prometheus
+    container_name: agentic-prometheus-dev
     ports:
-      - "9090:9090"
+      - "9092:9090"
     volumes:
       - ../prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheus_data:/prometheus
+      - prometheus_data_dev:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.retention.time=7d"
     networks:
-      - agentic-internal
+      - internal
 
   # ── Grafana ──────────────────────────────────────────────────────
   grafana:
     image: grafana/grafana:latest
-    container_name: agentic-grafana
+    container_name: agentic-grafana-dev
     ports:
-      - "3001:3000"
+      - "3003:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-change-me}
@@ -114,20 +134,16 @@ services:
       - GF_ALERTING_ENABLED=true
       - GF_UNIFIED_ALERTING_ENABLED=true
     volumes:
-      - grafana_data:/var/lib/grafana
+      - grafana_data_dev:/var/lib/grafana
       - ../grafana/provisioning:/etc/grafana/provisioning:ro
       - ../grafana/dashboards:/etc/grafana/dashboards:ro
     depends_on:
       - prometheus
     networks:
-      - agentic-internal
+      - internal
 
 volumes:
-  postgres_data:
-  redis_data:
-  prometheus_data:
-  grafana_data:
-
-networks:
-  agentic-internal:
-    driver: bridge
+  postgres_data_dev:
+  redis_data_dev:
+  prometheus_data_dev:
+  grafana_data_dev:

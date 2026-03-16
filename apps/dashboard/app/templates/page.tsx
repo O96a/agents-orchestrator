@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
 import type { TemplateDetailResponse, TemplateResponse } from "@/lib/types";
@@ -267,7 +268,7 @@ export default function TemplatesPage() {
         {spawnSuccess && (
           <div className="mb-4 px-4 py-3 bg-green-900 border border-green-700 text-green-300 rounded-lg text-sm">
             Agent spawned successfully!{" "}
-            <a href="/agents" className="underline">View agents →</a>
+            <Link href="/agents" className="underline">View agents →</Link>
           </div>
         )}
 

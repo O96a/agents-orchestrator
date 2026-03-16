@@ -14,8 +14,10 @@ from schemas.template import AgentTemplate, TemplateDetailResponse, TemplateResp
 
 logger = logging.getLogger(__name__)
 
-# Resolve templates directory relative to repo root (three levels up from this file)
-_TEMPLATES_DIR = Path(__file__).parents[3] / "templates" / "agents"
+# Resolve templates directory: use TEMPLATES_DIR env var if set, else resolve
+# relative to repo root (three levels up from this file in the repo layout).
+import os as _os
+_TEMPLATES_DIR = Path(_os.environ.get("TEMPLATES_DIR", "")) if _os.environ.get("TEMPLATES_DIR") else Path(__file__).parents[3] / "templates" / "agents"
 
 _cache: dict[str, AgentTemplate] = {}
 _lock = threading.RLock()

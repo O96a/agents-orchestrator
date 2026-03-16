@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import time
 import uuid
 from datetime import datetime, timezone
@@ -37,7 +38,8 @@ from services import orchestrator as orchestrator_svc
 
 logger = logging.getLogger(__name__)
 
-_TEMPLATE_DIR = Path(__file__).parent.parent.parent.parent / "templates" / "pipelines"
+_PIPELINE_TEMPLATES_ENV = os.environ.get("PIPELINE_TEMPLATES_DIR", "")
+_TEMPLATE_DIR = Path(_PIPELINE_TEMPLATES_ENV) if _PIPELINE_TEMPLATES_ENV else Path(__file__).parent.parent.parent.parent / "templates" / "pipelines"
 
 _ASSEMBLE_PROMPT = (
     "You are a content assembler for a multi-agent pipeline. "
