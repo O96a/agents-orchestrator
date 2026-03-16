@@ -48,6 +48,11 @@ function AgentRow({
       <td className="py-3 px-4 text-sm text-gray-300">{agent.template_name}</td>
       <td className="py-3 px-4">
         <StatusBadge status={agent.status} />
+        {agent.status === "error" && agent.error_message && (
+          <p className="text-[10px] text-red-400 mt-0.5 max-w-[180px] truncate" title={agent.error_message}>
+            {agent.error_message}
+          </p>
+        )}
       </td>
       <td className="py-3 px-4 text-sm text-gray-400">{agent.mode}</td>
       <td className="py-3 px-4 text-sm text-gray-400">{createdAt}</td>

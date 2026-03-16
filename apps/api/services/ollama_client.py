@@ -139,6 +139,7 @@ async def chat_with_fallback(
     messages: list[dict[str, str]],
     temperature: float = 0.7,
     max_tokens: int = 2048,
+    model_override: str | None = None,
 ) -> tuple[str, str, bool]:
     """
     Try the primary orchestrator model; on any error retry with the fallback model.
@@ -146,7 +147,7 @@ async def chat_with_fallback(
     Returns:
         (response_text, model_name_used, used_fallback)
     """
-    primary = settings.ollama_orchestrator_model
+    primary = model_override or settings.ollama_orchestrator_model
     fallback = settings.ollama_fallback_model
 
     try:
@@ -173,6 +174,7 @@ async def stream_chat_with_fallback(
     messages: list[dict[str, str]],
     temperature: float = 0.7,
     max_tokens: int = 2048,
+    model_override: str | None = None,
 ) -> AsyncGenerator[str, None]:
     """
     Stream chat with automatic primary → fallback failover.
@@ -180,7 +182,7 @@ async def stream_chat_with_fallback(
     Yields content tokens. On primary failure, switches silently to fallback
     and continues yielding from there.
     """
-    primary = settings.ollama_orchestrator_model
+    primary = model_override or settings.ollama_orchestrator_model
     fallback = settings.ollama_fallback_model
 
     # Try primary first

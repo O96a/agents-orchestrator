@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState, FormEvent } from "react";
 import { useOrchestrator } from "@/hooks/useOrchestrator";
 import { AppShell } from "@/components/AppShell";
+import { apiFetch } from "@/lib/api";
 import type { OrchestratorMessage } from "@/hooks/useOrchestrator";
 import type { OrchestratorSessionSummary } from "@/lib/types";
 
@@ -123,6 +124,8 @@ export default function OrchestratorPage() {
     modelUsed,
     usedFallback,
     sessionId,
+    modelOverride,
+    setModelOverride,
     sendMessageStreaming,
     refreshSessions,
     newSession,
@@ -131,6 +134,14 @@ export default function OrchestratorPage() {
   } = useOrchestrator();
 
   const [input, setInput] = useState("");
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
+
+  // Fetch available models on mount
+  useEffect(() => {
+    apiFetch<string[]>("/agents/models/available")
+      .then(setAvailableModels)
+      .catch(() => {});
+  }, []);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -230,6 +241,20 @@ export default function OrchestratorPage() {
                 {usedFallback ? `⚠ fallback: ${modelUsed}` : modelUsed}
               </span>
             )}
+          </div>
+          {/* Model selector */}
+          <div className="flex items-center gap-2">
+            <label className="text-[10px] text-gray-500">Model:</label>
+            <select
+              value={modelOverride ?? ""}
+              onChange={(e) => setModelOverride(e.target.value || null)}
+              className="text-xs bg-gray-900 border border-gray-700 rounded-lg px-2 py-1 text-gray-300 focus:outline-none focus:border-blue-500 transition-colors"
+            >
+              <option value="">Server default</option>
+              {availableModels.map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
           </div>
           {sessionId && (
             <button

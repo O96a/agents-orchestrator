@@ -45,7 +45,10 @@ function buildWsUrl(token: string): string {
 export function useWebSocket(): { connected: boolean } {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { setFrame, setConnected } = useMetricsStore();
+  // Use individual selectors so this hook only re-renders when `connected` changes,
+  // not on every metric frame. Actions are stable Zustand references.
+  const setFrame = useMetricsStore((s) => s.setFrame);
+  const setConnected = useMetricsStore((s) => s.setConnected);
 
   useEffect(() => {
     const token =
@@ -101,6 +104,5 @@ export function useWebSocket(): { connected: boolean } {
     };
   }, [setFrame, setConnected]);
 
-  const connected = useMetricsStore((s) => s.connected);
-  return { connected };
+  return { connected: useMetricsStore((s) => s.connected) };
 }

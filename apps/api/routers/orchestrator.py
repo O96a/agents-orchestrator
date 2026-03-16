@@ -229,6 +229,7 @@ async def orchestrator_ws(
 
             msg = data.get("message", "").strip()
             session_id_str = data.get("session_id")
+            model_override_ws: str | None = data.get("model_override") or None
             if not msg:
                 continue
 
@@ -274,7 +275,7 @@ async def orchestrator_ws(
 
             collected: list[str] = []
             try:
-                async for token in stream_chat_with_fallback(llm_messages):
+                async for token in stream_chat_with_fallback(llm_messages, model_override=model_override_ws):
                     collected.append(token)
                     await websocket.send_json({"type": "token", "token": token})
             except Exception as exc:
@@ -300,7 +301,7 @@ async def orchestrator_ws(
                 "type": "done",
                 "session_id": str(session_id),
                 "intent": intent.value,
-                "model": settings.ollama_orchestrator_model,
+                "model": model_override_ws or settings.ollama_orchestrator_model,
                 "fallback": False,
             })
 

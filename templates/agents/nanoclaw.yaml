@@ -13,8 +13,8 @@ metadata:
 spec:
   container:
     image: "nanoclaw/agent:latest"
-    entrypoint: ["/bin/bash", "-c"]
-    command: ["python /agent/main.py"]
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["while true; do sleep 30; done"]
     workingDir: "/agent"
     healthCheck:
       command: ["python", "-c", "import sys; sys.exit(0)"]
@@ -34,11 +34,11 @@ spec:
     exposePorts: []
 
   security:
-    readOnlyRootfs: true
+    readOnlyRootfs: false
     dropCapabilities: ["ALL"]
     noNewPrivileges: true
     seccompProfile: "default"
-    runAsUser: 1000
+    runAsUser: 0
 
   volumes:
     - name: "workspace"

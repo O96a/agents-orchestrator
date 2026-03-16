@@ -20,6 +20,16 @@ from schemas.template import AgentTemplate
 logger = logging.getLogger(__name__)
 
 
+def _ensure_collab_network() -> None:
+    """Create the collaborative Docker network if it doesn't already exist."""
+    client = get_docker()
+    net_name = settings.agent_network_collab
+    existing = [n.name for n in client.networks.list()]
+    if net_name not in existing:
+        client.networks.create(net_name, driver="bridge")
+        logger.info("Created Docker network '%s'", net_name)
+
+
 # ── Docker helpers ────────────────────────────────────────────────────────────
 
 
@@ -113,8 +123,11 @@ async def spawn_agent(
     container_id: str | None = None
     status = "running"
 
+    error_message: str | None = None
     try:
         client = get_docker()
+        if payload.mode == "collaborative":
+            _ensure_collab_network()
         kwargs = _build_container_kwargs(
             template, payload.name, payload.mode, agent_id, payload.config_override
         )
@@ -123,6 +136,7 @@ async def spawn_agent(
     except DockerException as exc:
         logger.warning("Docker spawn failed for agent %s: %s", agent_id, exc)
         status = "error"
+        error_message = str(exc)
 
     agent = Agent(
         id=agent_id,
@@ -134,6 +148,7 @@ async def spawn_agent(
         container_id=container_id,
         config_override=payload.config_override,
         spawned_by=spawned_by,
+        metadata_={"error_message": error_message} if error_message else {},
     )
     db.add(agent)
 

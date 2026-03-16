@@ -19,6 +19,7 @@ import {
   Loader2,
   ChevronRight,
   RotateCcw,
+  Pencil,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
@@ -128,16 +129,107 @@ function CreatePipelineModal({
   );
 }
 
+// ── Edit pipeline modal ───────────────────────────────────────────────────────
+
+function EditPipelineModal({
+  pipeline,
+  onClose,
+  onSaved,
+}: {
+  pipeline: PipelineSummary;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [name, setName] = useState(pipeline.name || "");
+  const [userInput, setUserInput] = useState(pipeline.user_input || "");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await apiFetch(`/pipelines/${pipeline.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: name.trim() || undefined,
+          user_input: userInput.trim() || undefined,
+        }),
+      });
+      toast.success("Pipeline updated");
+      onSaved();
+      onClose();
+    } catch {
+      toast.error("Failed to update pipeline");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+      <div className="bg-gray-900 border border-gray-700 rounded-xl p-6 w-full max-w-lg shadow-2xl">
+        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+          <Pencil size={18} className="text-blue-400" /> Edit Pipeline
+        </h2>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs text-gray-400 mb-1">Name (optional)</label>
+            <input
+              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white
+                         placeholder-gray-500 focus:outline-none focus:border-blue-500"
+              placeholder="Pipeline name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-gray-400 mb-1">Task description</label>
+            <textarea
+              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white
+                         placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none"
+              rows={4}
+              placeholder="Describe the task…"
+              value={userInput}
+              onChange={(e) => setUserInput(e.target.value)}
+              autoFocus
+            />
+          </div>
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 px-4 py-2 rounded-lg border border-gray-700 text-sm text-gray-300 hover:bg-gray-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-sm text-white
+                         font-medium disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {loading ? <Loader2 size={14} className="animate-spin" /> : null}
+              {loading ? "Saving…" : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 // ── Pipeline row ──────────────────────────────────────────────────────────────
 
 function PipelineRow({
   pipeline,
   onRerun,
   onCancel,
+  onEdit,
 }: {
   pipeline: PipelineSummary;
   onRerun: (id: string) => void;
   onCancel: (id: string) => void;
+  onEdit: (pipeline: PipelineSummary) => void;
 }) {
   const createdAt = new Date(pipeline.created_at).toLocaleString();
   const duration =
@@ -184,13 +276,22 @@ function PipelineRow({
             </button>
           ) : null}
           {["completed", "failed", "cancelled"].includes(pipeline.status) ? (
-            <button
-              onClick={() => onRerun(pipeline.id)}
-              className="px-2 py-1 text-xs rounded bg-blue-900/40 text-blue-300 hover:bg-blue-900 border border-blue-800
-                         flex items-center gap-1"
-            >
-              <RotateCcw size={10} /> Rerun
-            </button>
+            <>
+              <button
+                onClick={() => onRerun(pipeline.id)}
+                className="px-2 py-1 text-xs rounded bg-blue-900/40 text-blue-300 hover:bg-blue-900 border border-blue-800
+                           flex items-center gap-1"
+              >
+                <RotateCcw size={10} /> Rerun
+              </button>
+              <button
+                onClick={() => onEdit(pipeline)}
+                className="px-2 py-1 text-xs rounded bg-gray-800 text-gray-300 hover:bg-gray-700 border border-gray-700
+                           flex items-center gap-1"
+              >
+                <Pencil size={10} /> Edit
+              </button>
+            </>
           ) : null}
           <Link
             href={`/pipelines/${pipeline.id}`}
@@ -211,6 +312,7 @@ export default function PipelinesPage() {
   const [activeTab, setActiveTab] = useState<PipelineStatus | "all">("all");
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
+  const [editingPipeline, setEditingPipeline] = useState<PipelineSummary | null>(null);
 
   const fetchPipelines = useCallback(async () => {
     try {
@@ -364,6 +466,7 @@ export default function PipelinesPage() {
                     pipeline={p}
                     onRerun={handleRerun}
                     onCancel={handleCancel}
+                    onEdit={setEditingPipeline}
                   />
                 ))}
               </tbody>
@@ -376,6 +479,13 @@ export default function PipelinesPage() {
         <CreatePipelineModal
           onClose={() => setShowCreate(false)}
           onCreated={fetchPipelines}
+        />
+      )}
+      {editingPipeline && (
+        <EditPipelineModal
+          pipeline={editingPipeline}
+          onClose={() => setEditingPipeline(null)}
+          onSaved={fetchPipelines}
         />
       )}
     </AppShell>

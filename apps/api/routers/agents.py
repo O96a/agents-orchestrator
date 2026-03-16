@@ -298,3 +298,46 @@ async def list_available_models(
     from services import ollama_client
     return await ollama_client.list_models()
 
+
+# ── Status sync: reconcile container reality with DB ──────────────────────────
+
+
+@router.post("/{agent_id}/sync", response_model=AgentResponse)
+async def sync_agent_status(
+    agent_id: uuid.UUID,
+    _: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> Agent:
+    """Reconcile the agent's DB status with the actual Docker container state."""
+    from core.docker_client import get_docker
+    from docker.errors import DockerException, NotFound
+
+    agent = await _get_agent_or_404(agent_id, db)
+    if not agent.container_id:
+        if agent.status not in ("stopped", "error"):
+            agent.status = "stopped"
+            await db.commit()
+            await db.refresh(agent)
+        return agent
+
+    try:
+        client = get_docker()
+        container = client.containers.get(agent.container_id)
+        state = container.status  # "running", "exited", "paused", etc.
+        if state == "running":
+            agent.status = "running"
+        elif state == "paused":
+            agent.status = "paused"
+        else:
+            agent.status = "stopped"
+            agent.container_id = None
+    except NotFound:
+        agent.status = "stopped"
+        agent.container_id = None
+    except DockerException:
+        pass  # leave status as-is if Docker unreachable
+
+    await db.commit()
+    await db.refresh(agent)
+    return agent
+

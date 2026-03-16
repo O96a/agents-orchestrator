@@ -47,6 +47,8 @@ interface OrchestratorStore {
   usedFallback: boolean;
   /** Panel open/closed state. */
   panelOpen: boolean;
+  /** Currently selected model override (null = use server default). */
+  modelOverride: string | null;
 
   // Setters
   setSessionId: (id: string | null) => void;
@@ -58,6 +60,7 @@ interface OrchestratorStore {
   setWsConnected: (v: boolean) => void;
   setModelUsed: (m: string | null, fallback: boolean) => void;
   setPanelOpen: (v: boolean) => void;
+  setModelOverride: (m: string | null) => void;
 }
 
 export const useOrchestratorStore = create<OrchestratorStore>((set) => ({
@@ -69,6 +72,7 @@ export const useOrchestratorStore = create<OrchestratorStore>((set) => ({
   modelUsed: null,
   usedFallback: false,
   panelOpen: false,
+  modelOverride: null,
 
   setSessionId: (id) => set({ sessionId: id }),
   setMessages: (messages) => set({ messages }),
@@ -87,6 +91,7 @@ export const useOrchestratorStore = create<OrchestratorStore>((set) => ({
   setWsConnected: (wsConnected) => set({ wsConnected }),
   setModelUsed: (modelUsed, usedFallback) => set({ modelUsed, usedFallback }),
   setPanelOpen: (panelOpen) => set({ panelOpen }),
+  setModelOverride: (modelOverride) => set({ modelOverride }),
 }));
 
 // ── WS URL builder ────────────────────────────────────────────────────────────
@@ -189,9 +194,10 @@ export function useOrchestrator() {
       setLoading(true);
 
       try {
+        const { modelOverride } = useOrchestratorStore.getState();
         const resp = await apiFetch<OrchestratorChatResponse>("/orchestrator/chat", {
           method: "POST",
-          body: JSON.stringify({ session_id: sessionId, message }),
+          body: JSON.stringify({ session_id: sessionId, message, model_override: modelOverride || undefined }),
         });
         setSessionId(resp.session_id);
         appendMessage({ role: "assistant", content: resp.message.content });
@@ -214,10 +220,11 @@ export function useOrchestrator() {
       sendMessage(message);
       return;
     }
+    const { modelOverride } = useOrchestratorStore.getState();
     appendMessage({ role: "user", content: message });
     setLoading(true);
     wsRef.current.send(
-      JSON.stringify({ session_id: sessionId, message })
+      JSON.stringify({ session_id: sessionId, message, model_override: modelOverride || null })
     );
   }, [sendMessage]);
 

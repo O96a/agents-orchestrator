@@ -6,7 +6,7 @@
  * Phase 5, Tasks 5.1, 5.2, 5.3, 5.4
  */
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -205,7 +205,9 @@ export default function DashboardPage() {
   const [agents, setAgents] = useState<AgentResponse[]>([]);
   const [capacity, setCapacity] = useState<CapacityResponse | null>(null);
   const [fetching, setFetching] = useState(true);
-  const [alertedBlock, setAlertedBlock] = useState(false);
+  // Ref instead of state: only used to dedupe the spawn-blocked toast,
+  // not to drive any rendering, so it shouldn't be in the dependency array.
+  const alertedBlockRef = useRef(false);
 
   const fetchAgents = useCallback(async () => {
     try {
@@ -221,14 +223,14 @@ export default function DashboardPage() {
       const cap = await apiFetch<CapacityResponse>("/server/capacity");
       setCapacity(cap);
       const allowed = cap.running_agents < cap.max_agents;
-      if (!allowed && !alertedBlock) {
-        setAlertedBlock(true);
+      if (!allowed && !alertedBlockRef.current) {
+        alertedBlockRef.current = true;
         toast.warning("Spawn blocked", { description: "Resource guard: max agent limit reached", duration: 8000 });
-      } else if (allowed) {
-        setAlertedBlock(false);
+      } else if (allowed && alertedBlockRef.current) {
+        alertedBlockRef.current = false;
       }
     } catch { /* server may not be ready */ }
-  }, [alertedBlock]);
+  }, []); // stable — reads alertedBlockRef without depending on it
 
   useEffect(() => {
     fetchAgents();

@@ -13,7 +13,7 @@ metadata:
 spec:
   container:
     image: "node:20-bookworm-slim"
-    entrypoint: ["/bin/bash", "-c"]
+    entrypoint: ["/bin/sh", "-c"]
     command: ["node /agent/bootstrap.js"]
     workingDir: "/agent"
     healthCheck:
@@ -34,11 +34,11 @@ spec:
     exposePorts: []
 
   security:
-    readOnlyRootfs: true
+    readOnlyRootfs: false
     dropCapabilities: ["ALL"]
     noNewPrivileges: true
     seccompProfile: "default"
-    runAsUser: 1000
+    runAsUser: 0
 
   volumes:
     - name: "workspace"

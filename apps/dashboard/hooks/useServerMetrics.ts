@@ -18,11 +18,15 @@ export function useServerMetrics(): ServerMetric | null {
   return useMetricsStore((s) => s.frame?.server ?? null);
 }
 
+// Stable empty array so Zustand's Object.is comparison doesn't see a change
+// every call when frame is null, preventing a re-render storm.
+const EMPTY_AGENTS: AgentMetricFrame[] = [];
+
 /**
  * useAgentMetrics — returns the list of per-agent metrics from the latest frame.
  */
 export function useAgentMetrics(): AgentMetricFrame[] {
-  return useMetricsStore((s) => s.frame?.agents ?? []);
+  return useMetricsStore((s) => s.frame?.agents ?? EMPTY_AGENTS);
 }
 
 /**

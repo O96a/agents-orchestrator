@@ -72,6 +72,7 @@ export interface AgentResponse {
   updated_at: string;
   last_heartbeat: string | null;
   task_count: number;
+  error_message?: string | null;
 }
 
 export interface AgentVersionResponse {

@@ -71,6 +71,29 @@ class AgentResponse(BaseModel):
     updated_at: datetime
     last_heartbeat: datetime | None
     task_count: int
+    error_message: str | None = None
+
+    @classmethod
+    def from_agent(cls, agent: "Any") -> "AgentResponse":
+        meta = agent.metadata_ or {}
+        return cls(
+            id=agent.id,
+            name=agent.name,
+            template_name=agent.template_name,
+            template_version=agent.template_version,
+            status=agent.status,
+            mode=agent.mode,
+            container_id=agent.container_id,
+            config_override=agent.config_override,
+            persistence=agent.persistence,
+            version=agent.version,
+            spawned_by=agent.spawned_by,
+            created_at=agent.created_at,
+            updated_at=agent.updated_at,
+            last_heartbeat=agent.last_heartbeat,
+            task_count=agent.task_count,
+            error_message=meta.get("error_message"),
+        )
 
     model_config = {"from_attributes": True}
 

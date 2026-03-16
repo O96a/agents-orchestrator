@@ -2,13 +2,13 @@
 
 /**
  * app/settings/page.tsx — Settings page: spawn defaults, resource thresholds,
- * Ollama config, channel toggles, theme, backup controls.
+ * Ollama config with auto-discovery, channel toggles, theme, backup controls.
  * Phase 5, Task 5.10
  */
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Save, RotateCcw, Settings } from "lucide-react";
+import { Save, RotateCcw, Settings, Search, Loader2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
 
@@ -127,15 +127,96 @@ function SelectInput({ value, onChange, options }: { value: string; onChange: (v
   );
 }
 
+// Model combo: dropdown from discovered models + manual text fallback
+function ModelSelect({
+  value,
+  onChange,
+  models,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  models: string[];
+  placeholder?: string;
+}) {
+  const [manual, setManual] = useState(false);
+  
+  useEffect(() => {
+    // If value isn't in the list switch to manual mode
+    if (models.length > 0 && !models.includes(value)) setManual(true);
+  }, [models, value]);
+
+  if (models.length === 0 || manual) {
+    return (
+      <div className="flex items-center gap-1">
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="w-44 bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+        />
+        {models.length > 0 && (
+          <button
+            onClick={() => setManual(false)}
+            className="text-xs text-blue-400 hover:text-blue-300"
+            title="Pick from discovered"
+          >
+            ↩
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-1">
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-44 bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-blue-500"
+      >
+        {!models.includes(value) && <option value={value}>{value}</option>}
+        {models.map((m) => <option key={m} value={m}>{m}</option>)}
+      </select>
+      <button
+        onClick={() => setManual(true)}
+        className="text-xs text-gray-500 hover:text-gray-300"
+        title="Enter model name manually"
+      >
+        ✎
+      </button>
+    </div>
+  );
+}
+
 // ── Main page ──────────────────────────────────────────────────────────────────
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<SystemSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [discoveredModels, setDiscoveredModels] = useState<string[]>([]);
+  const [discovering, setDiscovering] = useState(false);
 
   const patch = <K extends keyof SystemSettings>(section: K, value: SystemSettings[K]) => {
     setSettings((prev) => prev ? { ...prev, [section]: value } : prev);
+  };
+
+  const discoverModels = async () => {
+    setDiscovering(true);
+    try {
+      const models = await apiFetch<string[]>("/agents/models/available");
+      if (models.length === 0) {
+        toast.warning("No models found. Is the Ollama host reachable?");
+      } else {
+        setDiscoveredModels(models);
+        toast.success(`Discovered ${models.length} model${models.length !== 1 ? "s" : ""}`);
+      }
+    } catch {
+      toast.error("Failed to discover models — check Ollama host URL");
+    } finally {
+      setDiscovering(false);
+    }
   };
 
   useEffect(() => {
@@ -279,31 +360,58 @@ export default function SettingsPage() {
             {/* Ollama */}
             <section className="bg-gray-900 rounded-xl border border-gray-800 p-6 space-y-4">
               <SectionTitle title="Ollama / LLM Configuration" />
-              <Field label="Ollama host URL">
-                <TextInput
-                  value={settings.ollama.host}
-                  onChange={(v) => patch("ollama", { ...settings.ollama, host: v })}
-                  placeholder="https://api.ollama.com"
-                />
+              <Field
+                label="Ollama host URL"
+                description="Base URL for your Ollama or compatible API endpoint"
+              >
+                <div className="flex items-center gap-2">
+                  <TextInput
+                    value={settings.ollama.host}
+                    onChange={(v) => patch("ollama", { ...settings.ollama, host: v })}
+                    placeholder="https://api.ollama.com"
+                  />
+                  <button
+                    onClick={discoverModels}
+                    disabled={discovering}
+                    title="Auto-discover available models from the configured host"
+                    className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-600 text-white transition-colors disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {discovering ? (
+                      <Loader2 size={12} className="animate-spin" />
+                    ) : (
+                      <Search size={12} />
+                    )}
+                    {discovering ? "Discovering…" : "Discover Models"}
+                  </button>
+                </div>
               </Field>
-              <Field label="Orchestrator model">
-                <TextInput
+              {discoveredModels.length > 0 && (
+                <div className="text-xs text-gray-500 bg-gray-800/50 rounded-lg px-3 py-2">
+                  Found {discoveredModels.length} model{discoveredModels.length !== 1 ? "s" : ""}:&nbsp;
+                  <span className="text-gray-300">{discoveredModels.join(", ")}</span>
+                </div>
+              )}
+              <Field label="Orchestrator model" description="Model used by the orchestrator chat">
+                <ModelSelect
                   value={settings.ollama.orchestrator_model}
                   onChange={(v) => patch("ollama", { ...settings.ollama, orchestrator_model: v })}
+                  models={discoveredModels}
                   placeholder="llama3.2"
                 />
               </Field>
-              <Field label="Agent model">
-                <TextInput
+              <Field label="Agent model" description="Model used by agent workers for tasks">
+                <ModelSelect
                   value={settings.ollama.agent_model}
                   onChange={(v) => patch("ollama", { ...settings.ollama, agent_model: v })}
+                  models={discoveredModels}
                   placeholder="llama3.2"
                 />
               </Field>
-              <Field label="Fallback model">
-                <TextInput
+              <Field label="Fallback model" description="Secondary model when primary fails">
+                <ModelSelect
                   value={settings.ollama.fallback_model}
                   onChange={(v) => patch("ollama", { ...settings.ollama, fallback_model: v })}
+                  models={discoveredModels}
                   placeholder="mistral"
                 />
               </Field>

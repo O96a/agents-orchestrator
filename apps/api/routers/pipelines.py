@@ -20,6 +20,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, WebSocket, WebSocketDisconnect, status
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -177,6 +178,46 @@ async def get_pipeline(
 ) -> PipelineResponse:
     """Get pipeline detail including all tasks."""
     return await _get_pipeline_or_404(pipeline_id, db)
+
+
+class PipelineUpdate(BaseModel):
+    name: str | None = None
+    user_input: str | None = None
+
+
+@router.patch("/{pipeline_id}", response_model=PipelineSummaryResponse)
+async def update_pipeline(
+    pipeline_id: uuid.UUID,
+    payload: PipelineUpdate,
+    _: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PipelineSummaryResponse:
+    """Update a pipeline's name or description. Only allowed when not running/pending."""
+    pipeline = await _get_pipeline_or_404(pipeline_id, db)
+    if pipeline.status in ("running", "pending"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot edit a pipeline with status '{pipeline.status}'",
+        )
+    if payload.name is not None:
+        pipeline.name = payload.name
+    if payload.user_input is not None:
+        pipeline.user_input = payload.user_input
+    await db.commit()
+    await db.refresh(pipeline)
+    count_result = await db.execute(select(func.count()).where(Task.pipeline_id == pipeline.id))
+    task_count = count_result.scalar_one() or 0
+    return PipelineSummaryResponse(
+        id=pipeline.id,
+        name=pipeline.name,
+        user_input=pipeline.user_input,
+        status=pipeline.status,
+        channel=pipeline.channel,
+        task_count=task_count,
+        created_at=pipeline.created_at,
+        started_at=pipeline.started_at,
+        completed_at=pipeline.completed_at,
+    )
 
 
 @router.delete("/{pipeline_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
