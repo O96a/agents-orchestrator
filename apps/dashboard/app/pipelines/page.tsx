@@ -329,7 +329,7 @@ export default function PipelinesPage() {
   useEffect(() => {
     setLoading(true);
     fetchPipelines();
-    const interval = setInterval(fetchPipelines, 5000);
+    const interval = setInterval(fetchPipelines, 30000);
     return () => clearInterval(interval);
   }, [fetchPipelines]);
 

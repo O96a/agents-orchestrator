@@ -235,8 +235,8 @@ export default function DashboardPage() {
   useEffect(() => {
     fetchAgents();
     fetchCapacity();
-    const agentInterval = setInterval(fetchAgents, 5000);
-    const capInterval = setInterval(fetchCapacity, 10000);
+    const agentInterval = setInterval(fetchAgents, 30000);
+    const capInterval = setInterval(fetchCapacity, 60000);
     return () => { clearInterval(agentInterval); clearInterval(capInterval); };
   }, [fetchAgents, fetchCapacity]);
 

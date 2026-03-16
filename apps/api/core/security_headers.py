@@ -51,9 +51,16 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 f"max-age={self.hsts_max_age}; includeSubDomains; preload"
             )
 
-        # Prevent caching of API responses that may contain sensitive data
+        # Allow short-lived caching on safe read-only GET requests;
+        # mutating methods and auth paths stay uncacheable.
         path = request.url.path
-        if not path.startswith(("/docs", "/redoc", "/openapi")):
+        _CACHEABLE_PREFIXES = ("/agents", "/pipelines", "/server/capacity", "/server/resources", "/templates")
+        if (
+            request.method == "GET"
+            and path.startswith(_CACHEABLE_PREFIXES)
+        ):
+            response.headers.setdefault("Cache-Control", "private, max-age=5")
+        elif not path.startswith(("/docs", "/redoc", "/openapi")):
             response.headers.setdefault(
                 "Cache-Control", "no-store, no-cache, must-revalidate"
             )

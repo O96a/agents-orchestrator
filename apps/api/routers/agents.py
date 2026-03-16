@@ -58,9 +58,11 @@ async def list_agents(
     _: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     status_filter: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
 ) -> list[Agent]:
     """List all agents, optionally filtered by status."""
-    query = select(Agent).order_by(Agent.created_at.desc())
+    query = select(Agent).order_by(Agent.created_at.desc()).limit(limit).offset(offset)
     if status_filter:
         query = query.where(Agent.status == status_filter)
     result = await db.execute(query)

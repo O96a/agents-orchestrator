@@ -66,11 +66,8 @@ async def _ws_authenticate(token: str | None) -> bool:
 # ── Server REST endpoints (Task 3.9) ─────────────────────────────────────────
 
 
-@router.get("/server/resources", response_model=ServerResourcesResponse, tags=["system"])
-async def get_server_resources(
-    _: Annotated[object, Depends(require_admin)],
-) -> ServerResourcesResponse:
-    """Current host CPU, RAM, disk, and network snapshot."""
+def _sync_collect_server_resources() -> dict:
+    """Blocking helper – runs in a thread to avoid stalling the event loop."""
     vm = psutil.virtual_memory()
     swap = psutil.swap_memory()
     disk = psutil.disk_usage("/")
@@ -83,8 +80,8 @@ async def get_server_resources(
     except Exception:
         agents_running = 0
 
-    return ServerResourcesResponse(
-        cpu_total_pct=psutil.cpu_percent(interval=0.1),
+    return dict(
+        cpu_total_pct=psutil.cpu_percent(interval=None),
         cpu_per_core=psutil.cpu_percent(interval=None, percpu=True) or [],
         ram_total_gb=round(vm.total / 1_073_741_824, 2),
         ram_used_gb=round(vm.used / 1_073_741_824, 2),
@@ -102,13 +99,22 @@ async def get_server_resources(
     )
 
 
+@router.get("/server/resources", response_model=ServerResourcesResponse, tags=["system"])
+async def get_server_resources(
+    _: Annotated[object, Depends(require_admin)],
+) -> ServerResourcesResponse:
+    """Current host CPU, RAM, disk, and network snapshot."""
+    data = await asyncio.to_thread(_sync_collect_server_resources)
+    return ServerResourcesResponse(**data)
+
+
 @router.get("/server/capacity", response_model=CapacityResponse, tags=["system"])
 async def get_server_capacity(
     _: Annotated[object, Depends(require_admin)],
 ) -> CapacityResponse:
     """Headroom analysis and max spawnable count per template."""
     templates = template_registry.get_all()
-    return resource_guard.compute_capacity(templates)
+    return await asyncio.to_thread(resource_guard.compute_capacity, templates)
 
 
 @router.get("/server/health", tags=["system"])

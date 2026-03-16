@@ -165,15 +165,16 @@ async def _collect_docker_agent_metrics() -> list[AgentMetricFrame]:
         logger.debug("Docker container list failed: %s", exc)
         return []
 
-    results: list[AgentMetricFrame] = []
-    for container in containers:
+    async def _stat_one(container):
         try:
-            stats = container.stats(stream=False)
-            results.append(_parse_docker_stats(container, stats))
+            stats = await asyncio.to_thread(container.stats, stream=False)
+            return _parse_docker_stats(container, stats)
         except Exception as exc:
             logger.debug("Docker stats failed for %s: %s", container.name, exc)
+            return None
 
-    return results
+    results = await asyncio.gather(*[_stat_one(c) for c in containers])
+    return [r for r in results if r is not None]
 
 
 # ── 1-minute aggregate persistence (Task 3.10) ────────────────────────────────

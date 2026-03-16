@@ -74,33 +74,31 @@ async def list_pipelines(
     offset: int = 0,
 ) -> list[PipelineSummaryResponse]:
     """List pipelines newest-first. Optionally filter by status tab."""
-    query = select(Pipeline).order_by(Pipeline.created_at.desc()).limit(limit).offset(offset)
+    query = select(
+        Pipeline,
+        func.count(Task.id).label("task_count"),
+    ).outerjoin(Task, Task.pipeline_id == Pipeline.id).group_by(Pipeline.id).order_by(
+        Pipeline.created_at.desc()
+    ).limit(limit).offset(offset)
     if status_filter:
         query = query.where(Pipeline.status == status_filter)
     result = await db.execute(query)
-    pipelines = list(result.scalars().all())
+    rows = result.all()
 
-    # Build summaries with task counts
-    summaries: list[PipelineSummaryResponse] = []
-    for p in pipelines:
-        count_result = await db.execute(
-            select(func.count()).where(Task.pipeline_id == p.id)
+    return [
+        PipelineSummaryResponse(
+            id=p.id,
+            name=p.name,
+            user_input=p.user_input,
+            status=p.status,
+            channel=p.channel,
+            task_count=task_count,
+            created_at=p.created_at,
+            started_at=p.started_at,
+            completed_at=p.completed_at,
         )
-        task_count = count_result.scalar_one() or 0
-        summaries.append(
-            PipelineSummaryResponse(
-                id=p.id,
-                name=p.name,
-                user_input=p.user_input,
-                status=p.status,
-                channel=p.channel,
-                task_count=task_count,
-                created_at=p.created_at,
-                started_at=p.started_at,
-                completed_at=p.completed_at,
-            )
-        )
-    return summaries
+        for p, task_count in rows
+    ]
 
 
 @router.post("", response_model=PipelineResponse, status_code=status.HTTP_201_CREATED)

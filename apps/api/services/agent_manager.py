@@ -3,6 +3,7 @@ services/agent_manager.py — Spawn, stop, pause, resume, clone, upgrade, rollba
 Tasks 2.5, 2.6, 2.7, 2.8
 """
 
+import asyncio
 import logging
 import uuid
 from typing import Callable
@@ -22,12 +23,45 @@ logger = logging.getLogger(__name__)
 
 def _ensure_collab_network() -> None:
     """Create the collaborative Docker network if it doesn't already exist."""
+    _sync_ensure_collab_network()
+
+
+# ── Sync Docker helpers (run via asyncio.to_thread) ─────────────────────────────────────────────────────────────
+
+
+def _sync_ensure_collab_network() -> None:
+    """Synchronous — call via asyncio.to_thread."""
     client = get_docker()
     net_name = settings.agent_network_collab
     existing = [n.name for n in client.networks.list()]
     if net_name not in existing:
         client.networks.create(net_name, driver="bridge")
         logger.info("Created Docker network '%s'", net_name)
+
+
+def _sync_run_container(kwargs: dict) -> str:
+    """Start a container and return its ID. Synchronous — call via asyncio.to_thread."""
+    return get_docker().containers.run(**kwargs).id
+
+
+def _sync_stop_remove(container_id: str, timeout: int = 10) -> None:
+    """Stop and remove a container. Synchronous — call via asyncio.to_thread."""
+    try:
+        container = get_docker().containers.get(container_id)
+        container.stop(timeout=timeout)
+        container.remove()
+    except NotFound:
+        pass
+
+
+def _sync_pause(container_id: str) -> None:
+    """Pause a container. Synchronous — call via asyncio.to_thread."""
+    get_docker().containers.get(container_id).pause()
+
+
+def _sync_unpause(container_id: str) -> None:
+    """Unpause a container. Synchronous — call via asyncio.to_thread."""
+    get_docker().containers.get(container_id).unpause()
 
 
 # ── Docker helpers ────────────────────────────────────────────────────────────
@@ -125,14 +159,12 @@ async def spawn_agent(
 
     error_message: str | None = None
     try:
-        client = get_docker()
         if payload.mode == "collaborative":
-            _ensure_collab_network()
+            await asyncio.to_thread(_sync_ensure_collab_network)
         kwargs = _build_container_kwargs(
             template, payload.name, payload.mode, agent_id, payload.config_override
         )
-        container = client.containers.run(**kwargs)
-        container_id = container.id
+        container_id = await asyncio.to_thread(_sync_run_container, kwargs)
     except DockerException as exc:
         logger.warning("Docker spawn failed for agent %s: %s", agent_id, exc)
         status = "error"
@@ -176,11 +208,7 @@ async def stop_agent(db: AsyncSession, agent: Agent) -> Agent:
     """Stop + remove the Docker container; mark agent stopped."""
     if agent.container_id:
         try:
-            container = get_docker().containers.get(agent.container_id)
-            container.stop(timeout=10)
-            container.remove()
-        except NotFound:
-            pass  # already gone
+            await asyncio.to_thread(_sync_stop_remove, agent.container_id)
         except DockerException as exc:
             logger.warning("Error stopping container %s: %s", agent.container_id, exc)
 
@@ -198,7 +226,7 @@ async def pause_agent(db: AsyncSession, agent: Agent) -> Agent:
     """SIGSTOP / cgroup-freeze the running container."""
     if agent.container_id:
         try:
-            get_docker().containers.get(agent.container_id).pause()
+            await asyncio.to_thread(_sync_pause, agent.container_id)
         except DockerException as exc:
             logger.warning("Error pausing container %s: %s", agent.container_id, exc)
             raise
@@ -212,7 +240,7 @@ async def resume_agent(db: AsyncSession, agent: Agent) -> Agent:
     """Unfreeze a paused container."""
     if agent.container_id:
         try:
-            get_docker().containers.get(agent.container_id).unpause()
+            await asyncio.to_thread(_sync_unpause, agent.container_id)
         except DockerException as exc:
             logger.warning("Error resuming container %s: %s", agent.container_id, exc)
             raise
@@ -270,10 +298,8 @@ async def upgrade_agent(
     # Tear down old container
     if agent.container_id:
         try:
-            container = get_docker().containers.get(agent.container_id)
-            container.stop(timeout=10)
-            container.remove()
-        except (NotFound, DockerException) as exc:
+            await asyncio.to_thread(_sync_stop_remove, agent.container_id)
+        except DockerException as exc:
             logger.warning("Could not remove old container on upgrade: %s", exc)
 
     # Apply updates
@@ -290,8 +316,7 @@ async def upgrade_agent(
         kwargs = _build_container_kwargs(
             template, agent.name, agent.mode, agent.id, agent.config_override
         )
-        container = get_docker().containers.run(**kwargs)
-        agent.container_id = container.id
+        agent.container_id = await asyncio.to_thread(_sync_run_container, kwargs)
         agent.status = "running"
     except DockerException as exc:
         logger.warning("Container re-spawn failed on upgrade: %s", exc)
