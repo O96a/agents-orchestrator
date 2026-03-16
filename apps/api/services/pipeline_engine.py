@@ -328,11 +328,24 @@ async def decompose(user_input: str) -> TaskPlan:
     Decompose a natural-language task description into a structured TaskPlan
     using the orchestrator's Ollama-powered decomposition.
 
-    Raises RuntimeError if decomposition fails.
+    Falls back to a simple single-step plan if decomposition fails.
     """
     plan = await orchestrator_svc.decompose_task(user_input)
     if plan is None:
-        raise RuntimeError("Task decomposition returned no plan. Check Ollama connectivity.")
+        logger.warning("Ollama decomposition unavailable — using fallback single-step plan")
+        plan = TaskPlan(
+            pipeline_name="single-step",
+            description=user_input,
+            steps=[
+                PipelineStep(
+                    id="step-1",
+                    role="generic",
+                    description=user_input,
+                    inputs=[],
+                    outputs=["result"],
+                ),
+            ],
+        )
     return plan
 
 

@@ -9,7 +9,8 @@ from pydantic import BaseModel, EmailStr, field_validator
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    # Use str to accept local/non-public domains (e.g. .local, .internal)
+    email: str
     password: str
 
 

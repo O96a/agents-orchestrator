@@ -116,8 +116,8 @@ class Settings(BaseSettings):
     caddy_email: str = "admin@yourdomain.com"
 
     # Phase 12.4 — Rate limiting
-    rate_limit_ip_rpm: int = 200            # requests / minute per IP
-    rate_limit_user_rpm: int = 100          # requests / minute per authenticated user
+    rate_limit_ip_rpm: int = 2000           # requests / minute per IP
+    rate_limit_user_rpm: int = 1000          # requests / minute per authenticated user
 
     # Phase 12.5 — Database backups
     backup_dir: str = "/var/backups/agentic-lab"

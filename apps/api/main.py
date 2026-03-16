@@ -173,8 +173,12 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 # Phase 12.9: Security response headers (HSTS only in production)
 app.add_middleware(SecurityHeadersMiddleware, production=_is_production)
 
-# Phase 12.4: Per-IP (200 rpm) and per-user (100 rpm) rate limiting
-app.add_middleware(RateLimitMiddleware, ip_rpm=200, user_rpm=100)
+# Phase 12.4: Per-IP and per-user rate limiting (configurable via env vars)
+app.add_middleware(
+    RateLimitMiddleware,
+    ip_rpm=settings.rate_limit_ip_rpm,
+    user_rpm=settings.rate_limit_user_rpm,
+)
 
 # CORS — strict origins in production (12.9)
 app.add_middleware(

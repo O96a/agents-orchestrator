@@ -132,11 +132,17 @@ class AgentLabUser(HttpUser):
         if not self.pipeline_ids:
             return
         pid = random.choice(self.pipeline_ids)
-        self.client.get(
+        with self.client.get(
             f"/pipelines/{pid}/result",
             headers=self._headers(),
             name="/pipelines/{id}/result",
-        )
+            catch_response=True,
+        ) as resp:
+            if resp.status_code == 409:
+                # Pipeline still processing — expected, not a failure
+                resp.success()
+            elif resp.status_code >= 400:
+                resp.failure(f"{resp.status_code} {resp.reason}")
 
     @task(1)
     def metrics_history(self) -> None:

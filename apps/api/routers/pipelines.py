@@ -112,13 +112,7 @@ async def create_pipeline(
     Create a pipeline from a natural language prompt.
     The engine automatically decomposes it into a multi-step DAG plan.
     """
-    try:
-        plan = await pipeline_engine.decompose(payload.user_input)
-    except RuntimeError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc),
-        )
+    plan = await pipeline_engine.decompose(payload.user_input)
 
     pipeline = await pipeline_engine.dispatch_pipeline(
         db=db,

@@ -15,6 +15,7 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import Response
 
 from core.dependencies import get_current_user, require_admin
 from models.user import User
@@ -109,10 +110,11 @@ async def execute_plugin(
         )
 
 
-@router.post("/reload", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/reload", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
 async def reload_plugins(
     admin: Annotated[User, Depends(require_admin)],
-) -> None:
+) -> Response:
     """Hot-reload all plugins from disk. Admin only."""
     logger.info("Admin %s triggered plugin hot-reload", admin.email)
     await plugin_manager.discover_and_load()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
