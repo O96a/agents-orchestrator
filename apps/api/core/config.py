@@ -101,7 +101,8 @@ class Settings(BaseSettings):
     quiet_hours_start: str = "22:00"
     quiet_hours_end: str = "07:00"
 
-    # --- Prometheus & Grafana ---
+    # --- Telemetry & Observability (Phase 10) ---
+    event_retention_days: int = 90          # days before events are auto-deleted
     prometheus_port: int = 9090
     grafana_port: int = 3001
     grafana_admin_password: str = "change-me"

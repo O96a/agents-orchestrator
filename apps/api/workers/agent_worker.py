@@ -40,6 +40,7 @@ from core.config import settings
 from core.database import AsyncSessionLocal
 from core.docker_client import get_docker
 from core.redis_client import get_redis
+from core.telemetry import prom_tasks_completed, prom_tasks_failed, prom_tokens_used
 from models.agent import Agent
 from models.orchestrator import AgentMetric
 from models.task import Task
@@ -396,6 +397,8 @@ class AgentWorker:
 
         # ── Report to orchestrator ─────────────────────────────────────────────
         if success:
+            prom_tasks_completed.inc()
+            prom_tokens_used.inc(token_in + token_out)
             await agent_bus.report_task_completed(
                 redis,
                 agent_id=self.agent_id,
@@ -406,6 +409,7 @@ class AgentWorker:
             )
             await task_queue.ack_task(redis, role=self.role, message_id=msg_id)
         else:
+            prom_tasks_failed.inc()
             await agent_bus.report_task_failed(
                 redis,
                 agent_id=self.agent_id,

@@ -1,0 +1,131 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: agentic-lab-alerts
+    folder: Agentic Lab
+    interval: 1m
+    rules:
+      - uid: alert-high-cpu
+        title: High CPU Usage
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: agentic_lab_cpu_pct
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              refId: C
+              conditions:
+                - type: query
+                  query: {params: [A]}
+                  reducer: {type: last}
+                  evaluator: {params: [85], type: gt}
+        noDataState: NoData
+        execErrState: Alerting
+        for: 2m
+        annotations:
+          summary: "Host CPU is above 85%"
+          description: "CPU usage has been above 85% for more than 2 minutes."
+        labels:
+          severity: warning
+
+      - uid: alert-high-ram
+        title: High RAM Usage
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: agentic_lab_ram_used_gb
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              refId: C
+              conditions:
+                - type: query
+                  query: {params: [A]}
+                  reducer: {type: last}
+                  evaluator: {params: [28], type: gt}
+        noDataState: NoData
+        execErrState: Alerting
+        for: 2m
+        annotations:
+          summary: "Host RAM usage above 28 GB"
+          description: "RAM used has exceeded 28 GB for more than 2 minutes."
+        labels:
+          severity: warning
+
+      - uid: alert-agent-error-rate
+        title: High Agent Error Rate
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: "rate(agentic_lab_tasks_failed_total[5m]) / (rate(agentic_lab_tasks_completed_total[5m]) + rate(agentic_lab_tasks_failed_total[5m]) + 0.001)"
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              refId: C
+              conditions:
+                - type: query
+                  query: {params: [A]}
+                  reducer: {type: last}
+                  evaluator: {params: [0.2], type: gt}
+        noDataState: NoData
+        execErrState: Alerting
+        for: 5m
+        annotations:
+          summary: "Agent task error rate above 20%"
+          description: "More than 20% of agent tasks are failing over the last 5 minutes."
+        labels:
+          severity: critical
+
+      - uid: alert-queue-depth
+        title: High Queue Depth
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: agentic_lab_queue_depth
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              refId: C
+              conditions:
+                - type: query
+                  query: {params: [A]}
+                  reducer: {type: last}
+                  evaluator: {params: [200], type: gt}
+        noDataState: NoData
+        execErrState: Alerting
+        for: 5m
+        annotations:
+          summary: "Task queue depth above 200"
+          description: "There are more than 200 pending tasks in the queue for over 5 minutes."
+        labels:
+          severity: warning

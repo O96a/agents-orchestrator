@@ -14,8 +14,8 @@ from typing import Annotated
 import psutil
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from fastapi.responses import PlainTextResponse
-from prometheus_client import CONTENT_TYPE_LATEST, Gauge, generate_latest
-from sqlalchemy import select
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
@@ -24,7 +24,20 @@ from core.dependencies import get_current_user, require_admin
 from core.docker_client import get_docker
 from core.redis_client import get_redis
 from core.security import decode_access_token
+from core.telemetry import (
+    prom_agents_running,
+    prom_cpu,
+    prom_disk_free_gb,
+    prom_queue_depth,
+    prom_ram_free_gb,
+    prom_ram_used_gb,
+    prom_tasks_completed,
+    prom_tasks_failed,
+    prom_tokens_used,
+)
+from models.event import Event
 from models.metric import MetricAggregate
+from models.task import Task
 from schemas.metrics import (
     CapacityResponse,
     MetricAggregateResponse,
@@ -34,16 +47,6 @@ from services import resource_guard, template_registry
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["metrics"])
-
-# ── Prometheus Gauges (Task 3.11) ─────────────────────────────────────────────
-
-_prom_cpu = Gauge("agentic_lab_cpu_pct", "Host CPU usage percent")
-_prom_ram_used_gb = Gauge("agentic_lab_ram_used_gb", "Host RAM used in GB")
-_prom_ram_free_gb = Gauge("agentic_lab_ram_free_gb", "Host RAM free in GB")
-_prom_disk_free_gb = Gauge("agentic_lab_disk_free_gb", "Host disk free in GB")
-_prom_net_sent_mbs = Gauge("agentic_lab_net_sent_mbs", "Network bytes sent MB/s")
-_prom_net_recv_mbs = Gauge("agentic_lab_net_recv_mbs", "Network bytes received MB/s")
-_prom_agents_running = Gauge("agentic_lab_agents_running", "Running agent containers count")
 
 
 # ── WebSocket auth helper ─────────────────────────────────────────────────────
@@ -170,20 +173,34 @@ async def get_metrics_history(
 
 
 @router.get("/metrics/prometheus", response_class=PlainTextResponse, tags=["metrics"])
-async def prometheus_metrics() -> PlainTextResponse:
-    """Prometheus-compatible scrape endpoint exposing host and agent gauges."""
+async def prometheus_metrics(
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PlainTextResponse:
+    """Prometheus-compatible scrape endpoint (Phase 10: gauges + counters)."""
     vm = psutil.virtual_memory()
     disk = psutil.disk_usage("/")
 
-    _prom_cpu.set(psutil.cpu_percent(interval=None))
-    _prom_ram_used_gb.set(round(vm.used / 1_073_741_824, 2))
-    _prom_ram_free_gb.set(round(vm.available / 1_073_741_824, 2))
-    _prom_disk_free_gb.set(round(disk.free / 1_073_741_824, 2))
+    prom_cpu.set(psutil.cpu_percent(interval=None))
+    prom_ram_used_gb.set(round(vm.used / 1_073_741_824, 2))
+    prom_ram_free_gb.set(round(vm.available / 1_073_741_824, 2))
+    prom_disk_free_gb.set(round(disk.free / 1_073_741_824, 2))
 
     try:
         client = get_docker()
         running = len(client.containers.list(filters={"label": "agentic-lab.agent-id"}))
-        _prom_agents_running.set(running)
+        prom_agents_running.set(running)
+    except Exception:
+        pass
+
+    # Queue depth: count pending tasks across all role streams
+    try:
+        redis = await get_redis()
+        from core.config import settings as _s
+        keys = await redis.keys(f"{_s.redis_task_stream}:*")
+        depth = 0
+        for key in keys:
+            depth += await redis.xlen(key)
+        prom_queue_depth.set(depth)
     except Exception:
         pass
 
@@ -191,6 +208,69 @@ async def prometheus_metrics() -> PlainTextResponse:
         content=generate_latest().decode("utf-8"),
         media_type=CONTENT_TYPE_LATEST,
     )
+
+
+# ── Audit log export (Task 10.10) ─────────────────────────────────────────────
+
+import csv
+import io
+import json as _json
+
+
+@router.get("/events/export", tags=["events"])
+async def export_events(
+    _: Annotated[object, Depends(require_admin)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    from_ts: float = Query(default=0.0, description="Start Unix timestamp"),
+    to_ts: float = Query(default=0.0, description="End Unix timestamp (0=now)"),
+    fmt: str = Query(default="json", description="Output format: json or csv"),
+    limit: int = Query(default=1000, ge=1, le=10000),
+):
+    """Export audit log events in JSON or CSV format with optional date-range filter."""
+    q = select(Event).order_by(Event.ts.asc()).limit(limit)
+    if from_ts:
+        q = q.where(Event.ts >= datetime.fromtimestamp(from_ts, tz=timezone.utc))
+    if to_ts:
+        q = q.where(Event.ts <= datetime.fromtimestamp(to_ts, tz=timezone.utc))
+
+    rows = list((await db.execute(q)).scalars().all())
+
+    if fmt == "csv":
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["id", "event_type", "source", "pipeline_id", "task_id", "agent_id", "user_id", "ts", "data"])
+        for r in rows:
+            writer.writerow([
+                r.id, r.event_type, r.source,
+                str(r.pipeline_id) if r.pipeline_id else "",
+                str(r.task_id) if r.task_id else "",
+                str(r.agent_id) if r.agent_id else "",
+                str(r.user_id) if r.user_id else "",
+                r.ts.isoformat() if r.ts else "",
+                _json.dumps(r.data),
+            ])
+        from fastapi.responses import Response
+        return Response(
+            content=buf.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=events.csv"},
+        )
+
+    # Default: JSON
+    return [
+        {
+            "id": r.id,
+            "event_type": r.event_type,
+            "source": r.source,
+            "pipeline_id": str(r.pipeline_id) if r.pipeline_id else None,
+            "task_id": str(r.task_id) if r.task_id else None,
+            "agent_id": str(r.agent_id) if r.agent_id else None,
+            "user_id": str(r.user_id) if r.user_id else None,
+            "ts": r.ts.isoformat() if r.ts else None,
+            "data": r.data,
+        }
+        for r in rows
+    ]
 
 
 # ── WebSocket: /ws/metrics (Task 3.7) ─────────────────────────────────────────

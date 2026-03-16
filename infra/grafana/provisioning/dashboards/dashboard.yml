@@ -1,0 +1,12 @@
+apiVersion: 1
+
+providers:
+  - name: agentic-lab
+    orgId: 1
+    folder: "Agentic Lab"
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/dashboards
