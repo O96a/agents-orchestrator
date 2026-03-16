@@ -1,0 +1,307 @@
+# infra/docker/compose.prod.yml — Production Docker Compose.
+# Phase 12, Task 12.7
+#
+# Usage:
+#   docker compose -f infra/docker/compose.prod.yml up -d
+#
+# Required environment variables (set in .env at repo root):
+#   DOMAIN, CADDY_EMAIL
+#   SECRET_KEY, ADMIN_EMAIL, ADMIN_PASSWORD
+#   PGPASSWORD (if overriding default)
+#   GRAFANA_ADMIN_PASSWORD
+#   TELEGRAM_BOT_TOKEN (optional)
+#   SENTRY_DSN (optional)
+
+name: agentic-lab-prod
+
+services:
+  # ── Caddy reverse proxy (auto-TLS) ─────────────────────────────────────────
+  caddy:
+    image: caddy:2-alpine
+    container_name: agentic-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      - caddy_logs:/var/log/caddy
+    environment:
+      DOMAIN: ${DOMAIN:-agentic-lab.yourdomain.com}
+      CADDY_EMAIL: ${CADDY_EMAIL:-admin@yourdomain.com}
+    depends_on:
+      api:
+        condition: service_healthy
+      dashboard:
+        condition: service_started
+    networks:
+      - agentic-internal
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:80"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── FastAPI backend ─────────────────────────────────────────────────────────
+  api:
+    build:
+      context: ../../apps/api
+      dockerfile: Dockerfile
+    image: agentic-lab/api:latest
+    container_name: agentic-api
+    restart: unless-stopped
+    # No direct port exposure — Caddy terminates TLS and proxies to port 8000
+    expose:
+      - "8000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - api_logs:/var/log/agentic-lab
+      - api_backups:/var/backups/agentic-lab
+    environment:
+      APP_ENV: production
+      DEBUG: "false"
+      LOG_LEVEL: info
+      DATABASE_URL: postgresql+asyncpg://agentic:${PGPASSWORD:-agentic}@postgres:5432/agentic_lab
+      REDIS_URL: redis://redis:6379/0
+      DOCKER_SOCKET: /var/run/docker.sock
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@agentic-lab.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD must be set}
+      CORS_ORIGINS: "https://${DOMAIN:-agentic-lab.yourdomain.com}"
+      DOMAIN: ${DOMAIN:-agentic-lab.yourdomain.com}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      BACKUP_DIR: /var/backups/agentic-lab
+      LOG_DIR: /var/log/agentic-lab
+    env_file:
+      - ../../.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      uvicorn main:app
+        --host 0.0.0.0
+        --port 8000
+        --workers 4
+        --no-access-log
+        --proxy-headers
+        --forwarded-allow-ips="*"
+    networks:
+      - agentic-internal
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+    # Resource limits — adjust for your VPS
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+        reservations:
+          memory: 512M
+
+  # ── Next.js dashboard ───────────────────────────────────────────────────────
+  dashboard:
+    build:
+      context: ../../apps/dashboard
+      dockerfile: Dockerfile
+    image: agentic-lab/dashboard:latest
+    container_name: agentic-dashboard
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: https://${DOMAIN:-agentic-lab.yourdomain.com}/api
+      NEXT_PUBLIC_WS_URL: wss://${DOMAIN:-agentic-lab.yourdomain.com}/ws
+    env_file:
+      - ../../.env
+    depends_on:
+      - api
+    networks:
+      - agentic-internal
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+        reservations:
+          memory: 256M
+
+  # ── PostgreSQL ──────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: agentic-postgres
+    restart: unless-stopped
+    # No external port exposure in production
+    expose:
+      - "5432"
+    environment:
+      POSTGRES_USER: agentic
+      POSTGRES_PASSWORD: ${PGPASSWORD:-agentic}
+      POSTGRES_DB: agentic_lab
+      # Connection pool tuning (Phase 12.6)
+      POSTGRES_MAX_CONNECTIONS: "100"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentic -d agentic_lab"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - agentic-internal
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+        reservations:
+          memory: 256M
+
+  # ── Redis ────────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: agentic-redis
+    restart: unless-stopped
+    expose:
+      - "6379"
+    volumes:
+      - redis_data:/data
+    command: >
+      redis-server
+        --appendonly yes
+        --maxmemory 512mb
+        --maxmemory-policy allkeys-lru
+        --save 60 1
+        --save 300 10
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - agentic-internal
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+        reservations:
+          memory: 128M
+
+  # ── Prometheus ──────────────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: agentic-prometheus
+    restart: unless-stopped
+    expose:
+      - "9090"
+    volumes:
+      - ../prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=30d"
+      - "--web.enable-lifecycle"
+    networks:
+      - agentic-internal
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  # ── Grafana ──────────────────────────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:latest
+    container_name: agentic-grafana
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: "https://${DOMAIN:-agentic-lab.yourdomain.com}/grafana"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_ALERTING_ENABLED: "true"
+      GF_UNIFIED_ALERTING_ENABLED: "true"
+      # Disable public access to dashboards
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - agentic-internal
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  # ── Backup cron (Task 12.5) ─────────────────────────────────────────────────
+  backup:
+    image: postgres:16-alpine
+    container_name: agentic-backup
+    restart: unless-stopped
+    volumes:
+      - ../../scripts/backup.sh:/usr/local/bin/backup.sh:ro
+      - api_backups:/var/backups/agentic-lab
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: agentic
+      PGPASSWORD: ${PGPASSWORD:-agentic}
+      PGDATABASE: agentic_lab
+      BACKUP_DIR: /var/backups/agentic-lab
+      BACKUP_RETAIN: "7"
+    # Run backup daily at 02:00 UTC via crond
+    command: >
+      sh -c "
+        echo '0 2 * * * /usr/local/bin/backup.sh >> /var/log/backup.log 2>&1'
+        | crontab - &&
+        chmod +x /usr/local/bin/backup.sh &&
+        crond -f -l 6
+      "
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - agentic-internal
+
+volumes:
+  postgres_data:
+  redis_data:
+  prometheus_data:
+  grafana_data:
+  caddy_data:
+  caddy_config:
+  caddy_logs:
+  api_logs:
+  api_backups:
+
+networks:
+  agentic-internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

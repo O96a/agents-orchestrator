@@ -584,6 +584,88 @@ class WorkerPool:
 _pool: WorkerPool | None = None
 
 
+async def recover_interrupted_tasks() -> None:
+    """
+    Task 12.2 — Worker recovery: check for interrupted tasks on startup.
+
+    On the previous run, ``main.py`` marked in-flight tasks as 'interrupted'
+    during graceful shutdown (or the process was killed before it could).
+    On restart, we:
+      * Re-queue tasks that still have attempts remaining (status → 'pending').
+      * Permanently fail tasks that have exhausted max_attempts.
+
+    This runs before the WorkerPool is started so that re-queued tasks will be
+    picked up immediately by the worker loops.
+    """
+    from sqlalchemy import select
+
+    logger.info("Worker recovery: scanning for interrupted tasks...")
+    recovered = 0
+    failed_permanently = 0
+
+    try:
+        async with AsyncSessionLocal() as db:
+            result = await db.execute(
+                select(Task).where(Task.status.in_(["running", "interrupted"]))
+            )
+            stale_tasks: list[Task] = list(result.scalars().all())
+
+            if not stale_tasks:
+                logger.info("Worker recovery: no interrupted tasks found")
+                return
+
+            redis = await get_redis()
+            for task in stale_tasks:
+                if task.attempts >= task.max_attempts:
+                    task.status = "failed"
+                    task.result = (
+                        "[worker-recovery] Permanently failed: "
+                        f"exhausted {task.max_attempts} attempt(s) before restart"
+                    )
+                    failed_permanently += 1
+                    logger.warning(
+                        "Worker recovery: task %s permanently failed (attempts=%d/%d)",
+                        task.id, task.attempts, task.max_attempts,
+                    )
+                else:
+                    # Re-enqueue to the Redis Stream so the worker pool picks it up
+                    task.status = "pending"
+                    task.started_at = None
+                    try:
+                        from services import task_queue
+                        await task_queue.enqueue_task(
+                            redis,
+                            task_id=task.id,
+                            pipeline_id=task.pipeline_id,
+                            role=task.role,
+                            prompt=task.prompt,
+                            priority=task.priority,
+                        )
+                        recovered += 1
+                        logger.info(
+                            "Worker recovery: re-queued task %s (role=%s, attempt=%d/%d)",
+                            task.id, task.role, task.attempts, task.max_attempts,
+                        )
+                    except Exception as enqueue_exc:
+                        task.status = "failed"
+                        task.result = f"[worker-recovery] Re-enqueue failed: {enqueue_exc}"
+                        failed_permanently += 1
+                        logger.error(
+                            "Worker recovery: could not re-enqueue task %s: %s",
+                            task.id, enqueue_exc,
+                        )
+
+            await db.commit()
+
+        logger.info(
+            "Worker recovery complete: %d re-queued, %d permanently failed",
+            recovered,
+            failed_permanently,
+        )
+    except Exception as exc:
+        logger.error("Worker recovery error: %s", exc)
+
+
 async def start_pool() -> None:
     """Create and start the global WorkerPool (called from ``main.py`` lifespan)."""
     global _pool

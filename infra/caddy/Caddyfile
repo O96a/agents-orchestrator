@@ -1,0 +1,98 @@
+# infra/caddy/Caddyfile — Production reverse proxy with automatic HTTPS via Let's Encrypt.
+# Phase 12, Task 12.8
+#
+# Prerequisites:
+#   * Set DOMAIN and CADDY_EMAIL in .env / compose.prod.yml environment.
+#   * Ports 80 and 443 must be open on the host.
+#
+# Replace {$DOMAIN} with your actual domain (e.g. agentic-lab.example.com).
+
+{$DOMAIN} {
+    # ── TLS: automatic certificate provisioning via Let's Encrypt ─────────────
+    tls {$CADDY_EMAIL}
+
+    # ── API: FastAPI backend ──────────────────────────────────────────────────
+    handle /api/* {
+        reverse_proxy api:8000 {
+            header_up Host               {host}
+            header_up X-Real-IP          {remote_host}
+            header_up X-Forwarded-For    {remote_host}
+            header_up X-Forwarded-Proto  {scheme}
+            # Health-check Caddy → upstream
+            health_uri  /health
+            health_interval 10s
+            health_timeout  5s
+        }
+    }
+
+    # ── WebSocket upgrades ────────────────────────────────────────────────────
+    handle /ws/* {
+        reverse_proxy api:8000 {
+            header_up Host               {host}
+            header_up X-Real-IP          {remote_host}
+            header_up X-Forwarded-For    {remote_host}
+            header_up X-Forwarded-Proto  {scheme}
+            header_up Upgrade            {http.request.header.Upgrade}
+            header_up Connection         "Upgrade"
+            # Allow long-lived WebSocket connections
+            transport http {
+                dial_timeout        5s
+                response_header_timeout 0s
+                read_timeout        0s
+                write_timeout       0s
+            }
+        }
+    }
+
+    # ── Prometheus (internal only — block external access) ────────────────────
+    handle /metrics/prometheus {
+        # Restrict to internal subnet; remove or adjust for your setup
+        @internal {
+            remote_ip 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.1
+        }
+        handle @internal {
+            reverse_proxy api:8000
+        }
+        respond "Forbidden" 403
+    }
+
+    # ── Next.js dashboard (all other paths) ──────────────────────────────────
+    handle /* {
+        reverse_proxy dashboard:3000 {
+            header_up Host               {host}
+            header_up X-Real-IP          {remote_host}
+            header_up X-Forwarded-For    {remote_host}
+            header_up X-Forwarded-Proto  {scheme}
+        }
+    }
+
+    # ── Security headers (supplement API-level headers) ───────────────────────
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options    "nosniff"
+        X-Frame-Options           "DENY"
+        Referrer-Policy           "strict-origin-when-cross-origin"
+        # Remove server identification
+        -Server
+    }
+
+    # ── Logging ───────────────────────────────────────────────────────────────
+    log {
+        output file /var/log/caddy/access.log {
+            roll_size    100mb
+            roll_keep    10
+            roll_keep_for 720h   # 30 days
+        }
+        format json
+        level  INFO
+    }
+
+    # ── Compression ───────────────────────────────────────────────────────────
+    encode gzip zstd
+}
+
+# Redirect bare HTTP → HTTPS (Caddy does this automatically for HTTPS sites,
+# but explicit declaration makes intent clear)
+http://{$DOMAIN} {
+    redir https://{$DOMAIN}{uri} permanent
+}

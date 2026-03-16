@@ -111,9 +111,21 @@ class Settings(BaseSettings):
     next_public_api_url: str = "http://localhost:8000"
     next_public_ws_url: str = "ws://localhost:8000"
 
-    # --- Production ---
+    # --- Production (Phase 12) ---
     domain: str = "agentic-lab.yourdomain.com"
     caddy_email: str = "admin@yourdomain.com"
+
+    # Phase 12.4 — Rate limiting
+    rate_limit_ip_rpm: int = 200            # requests / minute per IP
+    rate_limit_user_rpm: int = 100          # requests / minute per authenticated user
+
+    # Phase 12.5 — Database backups
+    backup_dir: str = "/var/backups/agentic-lab"
+    backup_retention_days: int = 7
+
+    # Phase 12.9 — Environment hardening
+    sentry_dsn: str = ""                    # empty = Sentry disabled
+    log_dir: str = "/var/log/agentic-lab"
 
     @property
     def cors_origins_list(self) -> list[str]:

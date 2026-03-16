@@ -1,0 +1,61 @@
+"""
+core/security_headers.py — HSTS, X-Frame-Options, X-Content-Type-Options middleware.
+Phase 12, Task 12.9
+"""
+
+from __future__ import annotations
+
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """
+    Add HTTP security response headers to every response.
+
+    * ``Strict-Transport-Security`` — only when ``production=True`` (avoids
+      breaking HTTP-only dev environments).
+    * ``X-Content-Type-Options: nosniff``
+    * ``X-Frame-Options: DENY``
+    * ``X-XSS-Protection: 1; mode=block``
+    * ``Referrer-Policy: strict-origin-when-cross-origin``
+    * ``Permissions-Policy`` — disable risky browser features
+    * ``Cache-Control: no-store`` on /api/* paths to prevent caching auth data
+    """
+
+    def __init__(
+        self,
+        app,
+        production: bool = False,
+        hsts_max_age: int = 31_536_000,  # 1 year
+    ) -> None:
+        super().__init__(app)
+        self.production = production
+        self.hsts_max_age = hsts_max_age
+
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+
+        # Always-on security headers
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = (
+            "camera=(), microphone=(), geolocation=(), payment=()"
+        )
+
+        # HSTS — only safe in production behind TLS termination
+        if self.production:
+            response.headers["Strict-Transport-Security"] = (
+                f"max-age={self.hsts_max_age}; includeSubDomains; preload"
+            )
+
+        # Prevent caching of API responses that may contain sensitive data
+        path = request.url.path
+        if not path.startswith(("/docs", "/redoc", "/openapi")):
+            response.headers.setdefault(
+                "Cache-Control", "no-store, no-cache, must-revalidate"
+            )
+
+        return response

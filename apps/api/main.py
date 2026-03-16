@@ -1,17 +1,30 @@
 """
 main.py — FastAPI app factory with lifespan events, CORS middleware, /health endpoint.
-Task 1.2
+Task 1.2 — Phase 12: production hardening additions.
 """
 
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from core.config import settings
-from core.database import engine
+from core.database import AsyncSessionLocal, engine
 from core.docker_client import close_docker, get_docker
+from core.error_handlers import (
+    http_exception_handler,
+    init_sentry,
+    unhandled_exception_handler,
+    validation_exception_handler,
+)
+from core.logging_config import configure_logging
+from core.rate_limiter import RateLimitMiddleware
 from core.redis_client import close_redis, get_redis
+from core.security_headers import SecurityHeadersMiddleware
+from core.shutdown import install_shutdown_handler
 from routers import agent_streams, agents, auth, metrics, orchestrator, settings as settings_router, templates, users
 from routers.pipelines import router as pipelines_router, templates_router as pipeline_templates_router, ws_router as pipelines_ws_router
 from routers.plugins import router as plugins_router
@@ -20,13 +33,63 @@ from routers.webhooks import router as webhooks_router, internal_router as inter
 from schemas.common import HealthResponse
 from services import metrics_collector, ollama_client, template_registry
 from services import heartbeat_monitor, plugin_manager
-from workers import agent_worker, pipeline_monitor, alert_engine, report_generator, event_archiver
+from workers import agent_worker, db_maintenance, pipeline_monitor, alert_engine, report_generator, event_archiver
+from workers import security_auditor
+
+# ── Logging — configure before any module imports that use loggers ─────────────
+configure_logging(
+    log_level=settings.log_level,
+    log_dir="/var/log/agentic-lab",
+)
+
+import logging  # noqa: E402  (after configure_logging)
+logger = logging.getLogger(__name__)
+
+
+async def _persist_interrupted_tasks() -> None:
+    """
+    Task 12.1 — Persist in-flight task state on graceful shutdown.
+
+    Marks any tasks still in 'running' status as 'interrupted' so operators
+    can see exactly which tasks were dropped and worker recovery (12.2) can
+    decide whether to retry them on the next startup.
+    """
+    from sqlalchemy import select
+    from models.task import Task  # local import to avoid circular at top-level
+
+    try:
+        async with AsyncSessionLocal() as db:
+            result = await db.execute(
+                select(Task).where(Task.status == "running")
+            )
+            running: list[Task] = list(result.scalars().all())
+            if running:
+                now = datetime.now(timezone.utc)
+                for task in running:
+                    task.status = "interrupted"
+                    task.completed_at = now
+                await db.commit()
+                logger.warning(
+                    "Graceful shutdown: persisted %d in-flight task(s) as 'interrupted'",
+                    len(running),
+                )
+    except Exception as exc:
+        logger.error("Failed to persist interrupted tasks: %s", exc)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan: startup and shutdown hooks."""
-    # Startup
+    # ── Phase 12.1: Install SIGTERM / SIGINT graceful-shutdown handler ────────
+    install_shutdown_handler()
+
+    # ── Phase 12.11: Optional Sentry initialisation ───────────────────────────
+    init_sentry(
+        dsn=getattr(settings, "sentry_dsn", ""),
+        environment=settings.app_env,
+    )
+
+    # ── Startup ───────────────────────────────────────────────────────────────
     await get_redis()                              # warm up Redis pool
     get_docker()                                   # warm up Docker client
     template_registry.refresh_cache()             # load YAML templates
@@ -35,25 +98,46 @@ async def lifespan(app: FastAPI):
     plugin_manager.start_watcher()                # Phase 11: hot-reload watcher
     metrics_collector.start_collector()           # 1-second metric loop
     pipeline_monitor.start_monitor()              # 5-second pipeline poll
+    # Phase 12.2: Recover interrupted tasks before starting workers
+    await agent_worker.recover_interrupted_tasks()
     await agent_worker.start_pool()               # Phase 7: agent worker pool
     # Phase 10: telemetry & observability
     heartbeat_monitor.start_monitor()             # heartbeat TTL monitor
     alert_engine.start_engine()                   # rule-based alert engine
     report_generator.start_generator()            # daily/weekly/hourly reports
     event_archiver.start_archiver()               # 90-day event auto-archival
+    # Phase 12.6: Database maintenance (VACUUM ANALYZE)
+    db_maintenance.start_maintenance()
+    # Phase 12.3: Container security auditor
+    security_auditor.start_auditor()
     # Phase 8: channel integrations
     from channels.telegram_adapter import start_telegram_bot
     await start_telegram_bot()
+
+    logger.info(
+        "Agentic Lab API started (env=%s, debug=%s)",
+        settings.app_env, settings.debug,
+    )
+
     yield
-    # Shutdown
+
+    # ── Shutdown ──────────────────────────────────────────────────────────────
+    logger.info("Agentic Lab API shutting down — draining active tasks...")
     from channels.telegram_adapter import stop_telegram_bot
     await stop_telegram_bot()
+    # Stop worker pool (waits for current tasks to finish)
     await agent_worker.stop_pool()
+    # Phase 12.1: Persist any remaining in-flight tasks to PostgreSQL
+    await _persist_interrupted_tasks()
     # Phase 10 workers
     await event_archiver.stop_archiver()
     await report_generator.stop_generator()
     await alert_engine.stop_engine()
     await heartbeat_monitor.stop_monitor()
+    # Phase 12.6: Stop DB maintenance
+    await db_maintenance.stop_maintenance()
+    # Phase 12.3: Stop security auditor
+    await security_auditor.stop_auditor()
     await metrics_collector.stop_collector()
     await pipeline_monitor.stop_monitor()
     plugin_manager.stop_watcher()                # Phase 11
@@ -62,25 +146,45 @@ async def lifespan(app: FastAPI):
     await close_redis()
     close_docker()
     await engine.dispose()
+    logger.info("Agentic Lab API shutdown complete")
 
+
+_is_production = settings.app_env == "production"
 
 app = FastAPI(
     title="Agentic Lab API",
     description="Unified Agent Operations Platform",
     version="1.0.0",
     lifespan=lifespan,
-    docs_url="/docs",
-    redoc_url="/redoc",
+    # Disable interactive docs in production (12.9)
+    docs_url=None if _is_production else "/docs",
+    redoc_url=None if _is_production else "/redoc",
+    openapi_url=None if _is_production else "/openapi.json",
+    debug=False,  # Never expose debug tracebacks in responses (12.9)
 )
 
-# ── CORS ──────────────────────────────────────────────────────────────────────
+# ── Global exception handlers (12.11) ────────────────────────────────────────
+app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
+app.add_exception_handler(Exception, unhandled_exception_handler)
 
+# ── Middleware stack (applied in reverse order — last added = outermost) ──────
+
+# Phase 12.9: Security response headers (HSTS only in production)
+app.add_middleware(SecurityHeadersMiddleware, production=_is_production)
+
+# Phase 12.4: Per-IP (200 rpm) and per-user (100 rpm) rate limiting
+app.add_middleware(RateLimitMiddleware, ip_rpm=200, user_rpm=100)
+
+# CORS — strict origins in production (12.9)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-API-Key", "X-Request-ID"],
+    # Expose headers useful for rate-limit feedback
+    expose_headers=["X-RateLimit-Limit", "Retry-After"],
 )
 
 # ── Routers ───────────────────────────────────────────────────────────────────
