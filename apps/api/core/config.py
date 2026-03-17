@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://agentic:agentic@postgres:5432/agentic_lab"
     db_pool_size: int = 20
     db_max_overflow: int = 10
+    db_pool_timeout: int = 30          # seconds to wait for a connection
+    db_pool_recycle: int = 1800        # recycle connections after 30 min
+    db_pool_pre_ping: bool = True      # validate connections before use
 
     # --- Redis ---
     redis_url: str = "redis://redis:6379/0"

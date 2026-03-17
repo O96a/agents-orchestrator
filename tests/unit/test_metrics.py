@@ -531,5 +531,7 @@ class TestSpawnGuardIntegration:
 
         assert resp.status_code == 409
         body = resp.json()
-        assert "reason" in body["detail"]
-        assert body["detail"]["reason"] == "Insufficient RAM"
+        # Custom error handler returns {"error": ..., "status_code": ...}
+        error = body.get("error") or body.get("detail", {})
+        assert "reason" in error
+        assert error["reason"] == "Insufficient RAM"

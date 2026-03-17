@@ -190,7 +190,7 @@ class TestDeploymentFlow:
                 ):
                     with patch(
                         "services.orchestrator.resource_guard.compute_capacity",
-                        new=AsyncMock(return_value=mock_capacity),
+                        return_value=mock_capacity,
                     ):
                         with patch("services.orchestrator.resource_guard._template_ram_mb", return_value=512):
                             text, ctx = await _handle_deploy_intent(
@@ -225,7 +225,7 @@ class TestDeploymentFlow:
                 ):
                     with patch(
                         "services.orchestrator.resource_guard.compute_capacity",
-                        new=AsyncMock(return_value=mock_capacity),
+                        return_value=mock_capacity,
                     ):
                         with patch("services.orchestrator.resource_guard._template_ram_mb", return_value=256):
                             text, ctx = await _handle_deploy_intent(

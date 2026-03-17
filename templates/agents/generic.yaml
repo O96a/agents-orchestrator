@@ -34,7 +34,7 @@ spec:
     exposePorts: []
 
   security:
-    readOnlyRootfs: false
+    readOnlyRootfs: true
     dropCapabilities: ["ALL"]
     noNewPrivileges: true
     seccompProfile: "default"

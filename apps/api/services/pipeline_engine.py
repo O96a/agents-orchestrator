@@ -354,19 +354,9 @@ async def decompose(user_input: str) -> TaskPlan:
     """
     plan = await orchestrator_svc.decompose_task(user_input)
     if plan is None:
-        logger.warning("Ollama decomposition unavailable — using fallback single-step plan")
-        plan = TaskPlan(
-            pipeline_name="single-step",
-            description=user_input,
-            steps=[
-                PipelineStep(
-                    id="step-1",
-                    role="generic",
-                    description=user_input,
-                    inputs=[],
-                    outputs=["result"],
-                ),
-            ],
+        raise RuntimeError(
+            "Task decomposition failed: Ollama returned no valid decomposition. "
+            "Ensure Ollama is running and try again."
         )
     return plan
 

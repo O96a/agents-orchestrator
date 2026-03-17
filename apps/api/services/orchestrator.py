@@ -379,7 +379,7 @@ async def _handle_deploy_intent(
 
     # Resource pre-flight check
     guard = await resource_guard.pre_flight_check(template, count=count)
-    capacity = await asyncio.to_thread(resource_guard.compute_capacity, [template])
+    capacity = resource_guard.compute_capacity([template])
 
     if not guard.allowed:
         return (
