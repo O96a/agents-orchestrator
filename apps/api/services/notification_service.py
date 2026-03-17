@@ -114,12 +114,21 @@ async def _send_whatsapp(message: str) -> None:
     logger.debug("WhatsApp notification enqueued.")
 
 
+async def _send_email(message: str, **_kwargs) -> None:
+    """Send notification via email (Issue #22)."""
+    from services.email_service import send_alert  # lazy import
+
+    subject = "[Agentic Lab] System Notification"
+    await send_alert(subject=subject, body_text=message)
+
+
 # ── Main dispatcher ───────────────────────────────────────────────────────────
 
 _CHANNEL_DISPATCHERS = {
     "dashboard": _send_dashboard,
     "telegram": _send_telegram,
     "whatsapp": _send_whatsapp,
+    "email": _send_email,
 }
 
 

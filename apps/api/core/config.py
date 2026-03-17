@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     app_env: Literal["development", "production"] = "development"
     debug: bool = True
     log_level: Literal["debug", "info", "warning", "error"] = "info"
+    # Issue #30: per-module log levels (e.g. "services.agent_manager:DEBUG,core.database:WARNING")
+    log_levels: str = ""
 
     # --- API Server ---
     api_host: str = "0.0.0.0"
@@ -100,6 +102,15 @@ class Settings(BaseSettings):
     notify_system_alert: str = "dashboard,telegram"
     quiet_hours_start: str = "22:00"
     quiet_hours_end: str = "07:00"
+
+    # --- Email / SMTP (Issue #22) ---
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "noreply@agentic-lab.local"
+    smtp_use_tls: bool = True
+    alert_emails: str = ""  # comma-separated recipient addresses
 
     # --- Telemetry & Observability (Phase 10) ---
     event_retention_days: int = 90          # days before events are auto-deleted

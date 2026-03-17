@@ -2,7 +2,7 @@
 models/__init__.py — Import all models so Alembic autogenerate detects them.
 """
 
-from models.agent import Agent, AgentVersion
+from models.agent import Agent, AgentMemory, AgentState, AgentStatusHistory, AgentVersion
 from models.event import Event
 from models.metric import MetricAggregate
 from models.message import Message
@@ -19,6 +19,9 @@ __all__ = [
     "APIKey",
     "Agent",
     "AgentVersion",
+    "AgentMemory",
+    "AgentState",
+    "AgentStatusHistory",
     "Pipeline",
     "PipelineTemplate",
     "Task",

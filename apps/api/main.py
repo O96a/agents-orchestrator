@@ -21,7 +21,7 @@ from core.error_handlers import (
     validation_exception_handler,
 )
 from core.logging_config import configure_logging
-from core.middleware import RequestSizeLimitMiddleware
+from core.middleware import DrainMiddleware, RequestSizeLimitMiddleware
 from core.rate_limiter import RateLimitMiddleware
 from core.redis_client import close_redis, get_redis
 from core.security_headers import SecurityHeadersMiddleware
@@ -32,6 +32,7 @@ from routers.pipelines import router as pipelines_router, templates_router as pi
 from routers.plugins import router as plugins_router
 from routers.tasks import router as tasks_router
 from routers.webhooks import router as webhooks_router, internal_router as internal_webhooks_router
+from routers.admin import router as admin_router
 from schemas.common import HealthResponse
 from services import metrics_collector, ollama_client, template_registry
 from services import heartbeat_monitor, plugin_manager
@@ -42,6 +43,7 @@ from workers import security_auditor
 configure_logging(
     log_level=settings.log_level,
     log_dir="/var/log/agentic-lab",
+    module_levels=settings.log_levels,
 )
 
 import logging  # noqa: E402  (after configure_logging)
@@ -175,6 +177,9 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 # Phase 12.9: Security response headers (HSTS only in production)
 app.add_middleware(SecurityHeadersMiddleware, production=_is_production)
 
+# Issue #28: Drain middleware — 503 for new requests during graceful shutdown
+app.add_middleware(DrainMiddleware)
+
 # Issue #32: Request body size limit (10 MB default)
 app.add_middleware(RequestSizeLimitMiddleware, max_body_bytes=10 * 1024 * 1024)
 
@@ -216,27 +221,35 @@ app.include_router(settings_router.router)
 app.include_router(plugins_router)
 app.include_router(webhooks_router)
 app.include_router(internal_webhooks_router)
+app.include_router(admin_router)
 
 # ── Health ────────────────────────────────────────────────────────────────────
 
 
 @app.get("/health", response_model=HealthResponse, tags=["system"])
 async def health_check() -> HealthResponse:
-    """Public health endpoint — returns 200 when the API is running."""
+    """Public health endpoint — returns 200 when OK, 503 while draining."""
     from core.docker_client import ping as docker_ping
     from core.redis_client import ping as redis_ping
+    from core.shutdown import is_shutting_down
 
+    draining = is_shutting_down()
     redis_ok = await redis_ping()
     docker_ok = docker_ping()
 
-    return HealthResponse(
-        status="ok",
+    status = "draining" if draining else "ok"
+    response = HealthResponse(
+        status=status,
         services={
-            "api": "ok",
+            "api": status,
             "redis": "ok" if redis_ok else "unreachable",
             "docker": "ok" if docker_ok else "unreachable",
         },
     )
+    if draining:
+        from fastapi.responses import JSONResponse
+        return JSONResponse(status_code=503, content=response.model_dump())
+    return response
 
 
 @app.get("/", include_in_schema=False)

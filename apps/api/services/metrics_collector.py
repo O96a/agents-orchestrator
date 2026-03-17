@@ -11,9 +11,10 @@ from datetime import datetime, timezone
 import psutil
 
 from core.config import settings
-from core.database import AsyncSessionLocal
+from core.database import AsyncSessionLocal, engine as db_engine
 from core.docker_client import get_docker
 from core.redis_client import get_redis
+from core.telemetry import update_pool_metrics
 from models.metric import MetricAggregate
 from schemas.metrics import (
     AgentMetricFrame,
@@ -234,6 +235,9 @@ async def _collector_loop() -> None:
 
             # Publish to Redis metrics:live (Task 3.3)
             await redis.publish(settings.redis_metrics_channel, frame.model_dump_json())
+
+            # Update DB pool Prometheus gauges (Issue #16)
+            update_pool_metrics(db_engine)
 
             # Accumulate for 1-minute storage (Task 3.10)
             _bucket_samples.append(frame)

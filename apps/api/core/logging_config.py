@@ -48,11 +48,15 @@ def configure_logging(
     log_level: str = "info",
     log_dir: str = "/var/log/agentic-lab",
     max_backup_days: int = 30,
+    module_levels: str = "",
 ) -> None:
     """
     Configure the root logger with:
       * A stdout JSON stream handler (always active).
       * A daily-rotating JSON file handler (if ``log_dir`` is writable).
+      * Per-module log levels from ``module_levels`` (``module:LEVEL,...``).
+
+    Issue #30: Structured Logging with Log Levels Per Module.
 
     Call once at application startup before any loggers are used.
     """
@@ -96,3 +100,19 @@ def configure_logging(
     logging.getLogger("sqlalchemy.engine").setLevel(
         logging.WARNING if log_level.lower() != "debug" else logging.DEBUG
     )
+
+    # ── Per-module log levels (Issue #30) ─────────────────────────────────────
+    # Format: "module.name:LEVEL,other.module:LEVEL"
+    if module_levels:
+        for entry in module_levels.split(","):
+            entry = entry.strip()
+            if not entry or ":" not in entry:
+                continue
+            module_name, raw_level = entry.rsplit(":", 1)
+            module_name = module_name.strip()
+            level_int = getattr(logging, raw_level.strip().upper(), None)
+            if module_name and level_int is not None:
+                logging.getLogger(module_name).setLevel(level_int)
+                logging.getLogger(__name__).debug(
+                    "Per-module log level: %s → %s", module_name, raw_level.upper()
+                )

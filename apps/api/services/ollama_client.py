@@ -16,11 +16,20 @@ from typing import Any
 
 import httpx
 
+from core.circuit_breaker import get_circuit_breaker
 from core.config import settings
 
 logger = logging.getLogger(__name__)
 
 _client: httpx.AsyncClient | None = None
+
+# Circuit breaker — trips after 5 consecutive Ollama failures, resets after 60 s
+_ollama_cb = get_circuit_breaker(
+    "ollama",
+    failure_threshold=5,
+    success_threshold=3,
+    timeout=60,
+)
 
 
 def _get_client() -> httpx.AsyncClient:
@@ -78,6 +87,24 @@ async def chat(
     response.raise_for_status()
     data = response.json()
     return str(data["message"]["content"])
+
+
+async def chat_cb(
+    messages: list[dict[str, str]],
+    model: str | None = None,
+    temperature: float = 0.7,
+    max_tokens: int = 2048,
+) -> str:
+    """
+    Circuit-breaker-protected ``chat``.
+
+    Raises CircuitBreakerOpenError when Ollama is unavailable and the
+    failure threshold has been exceeded, allowing callers to fail fast.
+    """
+    m = model or settings.ollama_orchestrator_model
+    return await _ollama_cb.call(
+        lambda: chat(messages, model=m, temperature=temperature, max_tokens=max_tokens)
+    )
 
 
 async def stream_chat(

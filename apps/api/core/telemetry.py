@@ -9,7 +9,24 @@ errors.
 
 from prometheus_client import Counter, Gauge
 
-# ── Host-level Gauges ────────────────────────────────────────────────────────
+# ── DB Connection Pool Gauges (Issue #16) ───────────────────────────────────
+
+prom_db_pool_size = Gauge("agentic_lab_db_pool_size", "SQLAlchemy connection pool size")
+prom_db_pool_checked_in = Gauge("agentic_lab_db_pool_checked_in", "Idle connections in pool")
+prom_db_pool_checked_out = Gauge("agentic_lab_db_pool_checked_out", "Active (checked-out) connections")
+prom_db_pool_overflow = Gauge("agentic_lab_db_pool_overflow", "Overflow connections in use")
+
+
+def update_pool_metrics(engine) -> None:
+    """Update pool gauges from the SQLAlchemy async engine. Call periodically."""
+    try:
+        pool = engine.sync_engine.pool
+        prom_db_pool_size.set(pool.size())
+        prom_db_pool_checked_in.set(pool.checkedin())
+        prom_db_pool_checked_out.set(pool.checkedout())
+        prom_db_pool_overflow.set(pool.overflow())
+    except Exception:
+        pass  # Non-fatal; gracefully skip if pool not yet initialised
 
 prom_cpu = Gauge("agentic_lab_cpu_pct", "Host CPU usage percent")
 prom_ram_used_gb = Gauge("agentic_lab_ram_used_gb", "Host RAM used in GB")

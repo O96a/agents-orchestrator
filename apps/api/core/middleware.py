@@ -1,10 +1,8 @@
 """
-core/middleware.py — Request body size limit middleware.
-Issue #32: Request/Response Size Limits
+core/middleware.py — HTTP middleware collection.
 
-Enforces a maximum request body size on write methods (POST, PUT, PATCH) to
-prevent memory exhaustion and potential DoS attacks.  Clients receive a
-``413 Request Entity Too Large`` response before the body is read into memory.
+* RequestSizeLimitMiddleware — caps request body size (Issue #32)
+* DrainMiddleware            — returns 503 while the server is draining (Issue #28)
 """
 
 from __future__ import annotations
@@ -19,6 +17,9 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_MAX_BYTES = 10 * 1024 * 1024  # 10 MB
 _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH"})
+
+# Paths that must remain reachable even while draining
+_DRAIN_EXEMPT = frozenset({"/health", "/metrics"})
 
 
 class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
@@ -61,4 +62,28 @@ class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
                             "received_bytes": size,
                         },
                     )
+        return await call_next(request)
+
+
+class DrainMiddleware(BaseHTTPMiddleware):
+    """
+    Return ``503 Service Unavailable`` for all new incoming requests while
+    the server is performing a graceful-shutdown drain.
+
+    */health* and */metrics* are exempted so load-balancer health probes
+    can observe the draining state and stop routing traffic.
+
+    Issue #28: Graceful Shutdown with Drain Mode
+    """
+
+    async def dispatch(self, request: Request, call_next):
+        from core.shutdown import is_shutting_down  # lazy to avoid circular
+
+        if is_shutting_down() and request.url.path not in _DRAIN_EXEMPT:
+            logger.debug("Draining: rejected request to %s", request.url.path)
+            return JSONResponse(
+                status_code=503,
+                content={"error": "Server is draining, please retry shortly"},
+                headers={"Retry-After": "10"},
+            )
         return await call_next(request)
