@@ -5,6 +5,7 @@ Phase 3, Tasks 3.5, 3.6
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass, field
 
@@ -60,7 +61,7 @@ async def pre_flight_check(template: AgentTemplate, count: int = 1) -> GuardResu
         )
 
     # 2. CPU load
-    cpu_pct = psutil.cpu_percent(interval=0.1)
+    cpu_pct = await asyncio.to_thread(psutil.cpu_percent, 0.1)
     if cpu_pct > settings.guard_max_cpu_load_pct:
         return GuardResult(
             allowed=False,
@@ -82,9 +83,11 @@ async def pre_flight_check(template: AgentTemplate, count: int = 1) -> GuardResu
         )
 
     # 4. Max agent count
+    def _count_running_agents() -> int:
+        return len(get_docker().containers.list(filters={"label": "agentic-lab.agent-id"}))
+
     try:
-        client = get_docker()
-        running = len(client.containers.list(filters={"label": "agentic-lab.agent-id"}))
+        running = await asyncio.to_thread(_count_running_agents)
         if running + count > settings.guard_max_agents:
             return GuardResult(
                 allowed=False,
@@ -104,7 +107,7 @@ async def pre_flight_check(template: AgentTemplate, count: int = 1) -> GuardResu
 
     # 5. Docker ping
     try:
-        get_docker().ping()
+        await asyncio.to_thread(get_docker().ping)
     except DockerException as exc:
         return GuardResult(
             allowed=False,

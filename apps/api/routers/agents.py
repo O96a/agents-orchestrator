@@ -7,7 +7,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
@@ -15,7 +15,10 @@ from core.dependencies import get_current_user
 from models.agent import Agent, AgentVersion
 from models.user import User
 from schemas.agent import (
+    AgentBulkRequest,
+    AgentBulkResponse,
     AgentCloneRequest,
+    AgentHealthResponse,
     AgentResponse,
     AgentRollbackRequest,
     AgentSpawn,
@@ -57,15 +60,24 @@ def _require_template(name: str):
 async def list_agents(
     _: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
     status_filter: str | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> list[Agent]:
-    """List all agents, optionally filtered by status."""
-    query = select(Agent).order_by(Agent.created_at.desc()).limit(limit).offset(offset)
+    """List all agents, optionally filtered by status.
+
+    Returns ``X-Total-Count`` header with the unfiltered/filtered total so
+    clients can implement pagination controls. (Issue #25)
+    """
+    count_q = select(func.count()).select_from(Agent)
+    data_q = select(Agent).order_by(Agent.created_at.desc()).limit(limit).offset(offset)
     if status_filter:
-        query = query.where(Agent.status == status_filter)
-    result = await db.execute(query)
+        count_q = count_q.where(Agent.status == status_filter)
+        data_q = data_q.where(Agent.status == status_filter)
+    total = (await db.execute(count_q)).scalar_one()
+    response.headers["X-Total-Count"] = str(total)
+    result = await db.execute(data_q)
     return list(result.scalars().all())
 
 
@@ -342,4 +354,97 @@ async def sync_agent_status(
     await db.commit()
     await db.refresh(agent)
     return agent
+
+
+# ── Agent Health Check (Issue #3) ─────────────────────────────────────────────
+
+@router.get("/{agent_id}/health", response_model=AgentHealthResponse, tags=["agents"])
+async def get_agent_health(
+    agent_id: uuid.UUID,
+    _: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AgentHealthResponse:
+    """Return a detailed health snapshot for a single agent.
+
+    Checks the Docker container status in real-time and cross-references with the
+    agent record so callers can detect drift between DB state and container reality.
+    (Issue #3)
+    """
+    from core.docker_client import get_docker
+    from docker.errors import DockerException, NotFound
+
+    agent = await _get_agent_or_404(agent_id, db)
+    container_running: bool = False
+    container_status: str = "unknown"
+
+    if agent.container_id:
+        try:
+            container = get_docker().containers.get(agent.container_id)
+            container_status = container.status  # "running", "exited", etc.
+            container_running = container_status == "running"
+        except NotFound:
+            container_status = "not_found"
+        except DockerException:
+            container_status = "unreachable"
+
+    db_status = agent.status
+    is_healthy = db_status == "running" and container_running
+
+    return AgentHealthResponse(
+        agent_id=agent.id,
+        db_status=db_status,
+        container_status=container_status,
+        is_healthy=is_healthy,
+        last_heartbeat=agent.last_heartbeat,
+        task_count=agent.task_count,
+    )
+
+
+# ── Bulk Operations (Issue #33) ────────────────────────────────────────────────
+
+@router.post("/bulk", response_model=AgentBulkResponse, tags=["agents"])
+async def bulk_agent_operation(
+    body: AgentBulkRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AgentBulkResponse:
+    """Perform a bulk operation on multiple agents in a single request.
+
+    Supported operations: ``stop``, ``pause``, ``resume``, ``delete``.
+    Returns lists of succeeded and failed agent IDs so callers can handle
+    partial failures gracefully. (Issue #33)
+    """
+    success: list[uuid.UUID] = []
+    failed: list[dict] = []
+
+    for agent_id in body.agent_ids:
+        try:
+            result = await db.execute(select(Agent).where(Agent.id == agent_id))
+            agent = result.scalar_one_or_none()
+            if not agent:
+                failed.append({"agent_id": str(agent_id), "reason": "not found"})
+                continue
+
+            if body.operation == "stop":
+                await agent_manager.stop_agent(db, agent)
+            elif body.operation == "pause":
+                if agent.status != "running":
+                    failed.append({"agent_id": str(agent_id), "reason": f"cannot pause agent with status '{agent.status}'"})
+                    continue
+                await agent_manager.pause_agent(db, agent)
+            elif body.operation == "resume":
+                if agent.status != "paused":
+                    failed.append({"agent_id": str(agent_id), "reason": f"cannot resume agent with status '{agent.status}'"})
+                    continue
+                await agent_manager.resume_agent(db, agent)
+            elif body.operation == "delete":
+                await agent_manager.stop_agent(db, agent)
+                await db.delete(agent)
+                await db.commit()
+
+            success.append(agent_id)
+        except Exception as exc:
+            failed.append({"agent_id": str(agent_id), "reason": str(exc)})
+
+    return AgentBulkResponse(success=success, failed=failed)
 

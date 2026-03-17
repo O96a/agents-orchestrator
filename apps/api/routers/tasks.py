@@ -15,8 +15,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
@@ -50,12 +50,17 @@ async def _get_task_or_404(task_id: uuid.UUID, db: AsyncSession) -> Task:
 async def list_tasks(
     _: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
     pipeline_id: uuid.UUID | None = None,
     status_filter: str | None = None,
     limit: int = 100,
     offset: int = 0,
 ) -> list[Task]:
-    """List tasks with optional pipeline_id and status filters."""
+    """List tasks with optional pipeline_id and status filters.
+
+    Returns ``X-Total-Count`` header for pagination. (Issue #25)
+    """
+    count_q = select(func.count()).select_from(Task)
     query = (
         select(Task)
         .order_by(Task.pipeline_id, Task.priority, Task.created_at)
@@ -63,10 +68,14 @@ async def list_tasks(
         .offset(offset)
     )
     if pipeline_id is not None:
+        count_q = count_q.where(Task.pipeline_id == pipeline_id)
         query = query.where(Task.pipeline_id == pipeline_id)
     if status_filter:
+        count_q = count_q.where(Task.status == status_filter)
         query = query.where(Task.status == status_filter)
 
+    total = (await db.execute(count_q)).scalar_one()
+    response.headers["X-Total-Count"] = str(total)
     result = await db.execute(query)
     return list(result.scalars().all())
 

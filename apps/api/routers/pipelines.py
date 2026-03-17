@@ -69,11 +69,21 @@ async def _get_pipeline_or_404(pipeline_id: uuid.UUID, db: AsyncSession) -> Pipe
 async def list_pipelines(
     _: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
     status_filter: str | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> list[PipelineSummaryResponse]:
-    """List pipelines newest-first. Optionally filter by status tab."""
+    """List pipelines newest-first. Optionally filter by status tab.
+
+    Returns ``X-Total-Count`` header with the total count for pagination. (Issue #25)
+    """
+    count_q = select(func.count()).select_from(Pipeline)
+    if status_filter:
+        count_q = count_q.where(Pipeline.status == status_filter)
+    total = (await db.execute(count_q)).scalar_one()
+    response.headers["X-Total-Count"] = str(total)
+
     query = select(
         Pipeline,
         func.count(Task.id).label("task_count"),
@@ -378,8 +388,22 @@ ws_router = APIRouter(tags=["pipelines-ws"])
 async def pipeline_ws(pipeline_id: uuid.UUID, websocket: WebSocket) -> None:
     """
     WebSocket endpoint — subscribe to real-time status updates for a pipeline.
+    Requires a valid JWT ``token`` query parameter for authentication. (Issue #2)
     Broadcasts pipeline_update events published by the pipeline engine and monitor.
     """
+    from core.security import decode_access_token
+    from jose import JWTError
+
+    token = websocket.query_params.get("token")
+    if not token:
+        await websocket.close(code=4001, reason="Missing authentication token")
+        return
+    try:
+        decode_access_token(token)
+    except JWTError:
+        await websocket.close(code=4003, reason="Invalid or expired token")
+        return
+
     await websocket.accept()
     channel = f"pipeline:{pipeline_id}:updates"
 

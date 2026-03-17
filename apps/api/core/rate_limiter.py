@@ -1,14 +1,17 @@
 """
-core/rate_limiter.py — Per-IP and per-user rate-limiting middleware.
-Phase 12, Task 12.4
+core/rate_limiter.py — Per-IP, per-user, and role-based rate-limiting middleware.
+Phase 12, Task 12.4 | Issue #6: Role-based rate limits
 
 Strategy
 --------
 * Fixed-window counters stored in Redis (TTL = window seconds).
 * Per-IP limit:   ``RATE_LIMIT_IP_RPM`` requests / minute (default 200).
-* Per-user limit: ``RATE_LIMIT_USER_RPM`` requests / minute (default 100).
-  User identity extracted from the Bearer JWT sub-claim (no full validation
+* Per-user limit: role-based, derived from JWT role claim (no full validation
   overhead — just claim parsing, not signature verification).
+  - admin:    500 rpm
+  - operator: 200 rpm
+  - user:     100 rpm  (default)
+  - viewer:    60 rpm
 
 Paths exempted from rate limiting: /health, /, /docs, /redoc, /openapi.json.
 """
@@ -29,15 +32,24 @@ logger = logging.getLogger(__name__)
 
 _EXEMPT_PATHS = {"/health", "/", "/docs", "/redoc", "/openapi.json"}
 
+# Role-based RPM limits (issue #6)
+_ROLE_LIMITS: dict[str, int] = {
+    "admin": 500,
+    "operator": 200,
+    "user": 100,
+    "viewer": 60,
+}
 
-def _extract_user_sub(authorization: str | None) -> str | None:
+
+def _extract_jwt_claims(authorization: str | None) -> tuple[str | None, str | None]:
     """
-    Extract the ``sub`` claim from a JWT Bearer token without full verification.
-    Used only as a rate-limit key — the actual auth happens in the dependency.
-    Returns None if the header is missing or the token is malformed.
+    Extract the ``sub`` and ``role`` claims from a JWT Bearer token without full
+    verification. Used only as a rate-limit key/limit selector — the actual auth
+    happens in the dependency.
+    Returns (sub, role) — both may be None on failure.
     """
     if not authorization or not authorization.startswith("Bearer "):
-        return None
+        return None, None
     token = authorization[7:]
     try:
         # JWT payload is the second segment (base64url-encoded JSON)
@@ -46,9 +58,9 @@ def _extract_user_sub(authorization: str | None) -> str | None:
         padding = 4 - len(payload_b64) % 4
         payload_bytes = base64.urlsafe_b64decode(payload_b64 + "=" * padding)
         payload = json.loads(payload_bytes)
-        return str(payload.get("sub", ""))
+        return str(payload.get("sub", "")), str(payload.get("role", "user"))
     except Exception:
-        return None
+        return None, None
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -57,7 +69,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     Limits:
       * ``ip_rpm``   — per source IP (fallback when no user token provided).
-      * ``user_rpm`` — per authenticated user (takes priority when JWT present).
+      * ``user_rpm`` — per authenticated user (default; overridden by role).
+      Role-based limits take precedence over the flat ``user_rpm`` default.
     """
 
     def __init__(
@@ -75,10 +88,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         # Determine the rate-limit key and limit
-        user_sub = _extract_user_sub(request.headers.get("authorization"))
+        user_sub, role = _extract_jwt_claims(request.headers.get("authorization"))
         if user_sub:
             rl_key = f"ratelimit:user:{user_sub}"
-            limit = self.user_rpm
+            # Use role-based limit when role is recognised; fall back to user_rpm
+            limit = _ROLE_LIMITS.get(role or "user", self.user_rpm)
             bucket = "user"
         else:
             client_ip = (request.client.host if request.client else "unknown")

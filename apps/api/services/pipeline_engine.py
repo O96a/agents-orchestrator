@@ -160,56 +160,76 @@ async def _build_context(task: Task, db: AsyncSession) -> str:
 
 
 async def _execute_task(task: Task, db: AsyncSession) -> str:
-    """Execute a single task using Ollama. Returns the result text."""
+    """Execute a single task using Ollama with automatic retry on failure.
+
+    Respects ``task.max_attempts`` (default 3) with exponential back-off
+    between retries (1 s → 2 s → 4 s …, capped at 30 s).  (Issue #12)
+    """
     await db.refresh(task)
 
     if task.status == "completed" and task.result:
         return task.result
 
-    task.status = "running"
-    task.started_at = datetime.now(timezone.utc)
-    task.attempts = (task.attempts or 0) + 1
-    await db.commit()
+    max_attempts = task.max_attempts or 3
+    base_delay = 1.0  # seconds
 
-    start_ns = time.monotonic_ns()
-    prompt = await _build_context(task, db)
-
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                f"You are a {task.role} AI agent. "
-                "Complete the following task thoroughly and professionally."
-            ),
-        },
-        {"role": "user", "content": prompt},
-    ]
-
-    try:
-        result_text, _model, _ = await ollama_client.chat_with_fallback(
-            messages,
-            temperature=0.7,
-            max_tokens=2048,
-        )
-        duration_ms = (time.monotonic_ns() - start_ns) // 1_000_000
-
-        task.result = result_text
-        task.status = "completed"
-        task.completed_at = datetime.now(timezone.utc)
-        task.duration_ms = duration_ms
-        # Rough token estimation: 1 token ≈ 4 characters
-        task.token_input = max(1, len(prompt) // 4)
-        task.token_output = max(1, len(result_text) // 4)
+    for attempt in range(1, max_attempts + 1):
+        task.status = "running"
+        task.started_at = datetime.now(timezone.utc)
+        task.attempts = attempt
         await db.commit()
 
-        logger.info("Task %s (%s) completed in %dms", task.id, task.role, duration_ms)
-        return result_text
+        start_ns = time.monotonic_ns()
+        prompt = await _build_context(task, db)
 
-    except Exception as exc:
-        task.status = "failed"
-        task.completed_at = datetime.now(timezone.utc)
-        await db.commit()
-        raise RuntimeError(f"Task {task.id} ({task.role}) execution failed: {exc}") from exc
+        messages = [
+            {
+                "role": "system",
+                "content": (
+                    f"You are a {task.role} AI agent. "
+                    "Complete the following task thoroughly and professionally."
+                ),
+            },
+            {"role": "user", "content": prompt},
+        ]
+
+        try:
+            result_text, _model, _ = await ollama_client.chat_with_fallback(
+                messages,
+                temperature=0.7,
+                max_tokens=2048,
+            )
+            duration_ms = (time.monotonic_ns() - start_ns) // 1_000_000
+
+            task.result = result_text
+            task.status = "completed"
+            task.completed_at = datetime.now(timezone.utc)
+            task.duration_ms = duration_ms
+            # Rough token estimation: 1 token ≈ 4 characters
+            task.token_input = max(1, len(prompt) // 4)
+            task.token_output = max(1, len(result_text) // 4)
+            await db.commit()
+
+            logger.info("Task %s (%s) completed in %dms (attempt %d/%d)", task.id, task.role, duration_ms, attempt, max_attempts)
+            return result_text
+
+        except Exception as exc:
+            logger.warning(
+                "Task %s (%s) attempt %d/%d failed: %s",
+                task.id, task.role, attempt, max_attempts, exc,
+            )
+            if attempt < max_attempts:
+                delay = min(base_delay * (2 ** (attempt - 1)), 30.0)
+                logger.info("Retrying task %s in %.1fs", task.id, delay)
+                await asyncio.sleep(delay)
+            else:
+                task.status = "failed"
+                task.completed_at = datetime.now(timezone.utc)
+                await db.commit()
+                raise RuntimeError(f"Task {task.id} ({task.role}) failed after {max_attempts} attempts: {exc}") from exc
+
+    # Should never reach here
+    raise RuntimeError(f"Task {task.id} exhausted retry logic unexpectedly")
 
 
 # ── Feedback loops (Task 6.6) ─────────────────────────────────────────────────

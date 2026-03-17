@@ -21,10 +21,12 @@ from core.error_handlers import (
     validation_exception_handler,
 )
 from core.logging_config import configure_logging
+from core.middleware import RequestSizeLimitMiddleware
 from core.rate_limiter import RateLimitMiddleware
 from core.redis_client import close_redis, get_redis
 from core.security_headers import SecurityHeadersMiddleware
 from core.shutdown import install_shutdown_handler
+from core.tracing import TraceIDMiddleware
 from routers import agent_streams, agents, auth, metrics, orchestrator, settings as settings_router, templates, users
 from routers.pipelines import router as pipelines_router, templates_router as pipeline_templates_router, ws_router as pipelines_ws_router
 from routers.plugins import router as plugins_router
@@ -173,7 +175,13 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 # Phase 12.9: Security response headers (HSTS only in production)
 app.add_middleware(SecurityHeadersMiddleware, production=_is_production)
 
-# Phase 12.4: Per-IP and per-user rate limiting (configurable via env vars)
+# Issue #32: Request body size limit (10 MB default)
+app.add_middleware(RequestSizeLimitMiddleware, max_body_bytes=10 * 1024 * 1024)
+
+# Issue #29: Distributed trace IDs on every request/response
+app.add_middleware(TraceIDMiddleware)
+
+# Phase 12.4: Per-IP and per-user/role rate limiting (configurable via env vars)
 app.add_middleware(
     RateLimitMiddleware,
     ip_rpm=settings.rate_limit_ip_rpm,

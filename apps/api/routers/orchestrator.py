@@ -19,6 +19,7 @@ from typing import Annotated
 
 import psutil
 from fastapi import APIRouter, Depends, HTTPException, Response, WebSocket, WebSocketDisconnect, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
@@ -125,7 +126,67 @@ async def delete_session(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-# ── Recommendations endpoint ──────────────────────────────────────────────────
+# ── Conversation Export (Issue #20) ───────────────────────────────────────────
+
+@router.get("/sessions/{session_id}/export")
+async def export_session(
+    session_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    format: str = "markdown",
+) -> StreamingResponse:
+    """Export an orchestrator conversation as Markdown or JSON.
+
+    Query parameter ``format`` accepts ``markdown`` (default) or ``json``.
+    Returns a downloadable file. (Issue #20)
+    """
+    import io
+    import json as json_lib
+
+    if format not in ("markdown", "json"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="format must be 'markdown' or 'json'",
+        )
+
+    session = await orchestrator.get_session(db, session_id, current_user.id)
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+
+    messages: list[dict] = session.messages or []
+    title = session.title or f"Session {session.id}"
+
+    if format == "json":
+        payload = {
+            "session_id": str(session.id),
+            "title": title,
+            "created_at": session.created_at.isoformat(),
+            "updated_at": session.updated_at.isoformat(),
+            "messages": messages,
+        }
+        content = json_lib.dumps(payload, indent=2, ensure_ascii=False)
+        media_type = "application/json"
+        filename = f"session-{session.id}.json"
+    else:
+        lines = [f"# {title}", f"", f"*Exported from Agentic Lab — {session.created_at.strftime('%Y-%m-%d %H:%M UTC')}*", ""]
+        for msg in messages:
+            role = msg.get("role", "unknown").capitalize()
+            content_text = msg.get("content", "")
+            lines.append(f"## {role}")
+            lines.append("")
+            lines.append(content_text)
+            lines.append("")
+        content = "\n".join(lines)
+        media_type = "text/markdown"
+        filename = f"session-{session.id}.md"
+
+    return StreamingResponse(
+        io.BytesIO(content.encode("utf-8")),
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 
 
 @router.get("/recommendations", response_model=RecommendationResponse)

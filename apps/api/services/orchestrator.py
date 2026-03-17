@@ -7,6 +7,7 @@ Implements Tasks 4.2 – 4.9.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -378,7 +379,7 @@ async def _handle_deploy_intent(
 
     # Resource pre-flight check
     guard = await resource_guard.pre_flight_check(template, count=count)
-    capacity = await resource_guard.compute_capacity(template)
+    capacity = await asyncio.to_thread(resource_guard.compute_capacity, [template])
 
     if not guard.allowed:
         return (
