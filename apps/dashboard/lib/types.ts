@@ -349,3 +349,26 @@ export interface WsErrorEvent {
 
 export type WsOrchestratorEvent = WsTokenEvent | WsDoneEvent | WsErrorEvent;
 
+// ── Audit Log types (Issue #9) ────────────────────────────────────────────────
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  user_id: string | null;
+  actor_type: string;
+  action: string;
+  resource_type: string | null;
+  resource_id: string | null;
+  details: Record<string, unknown>;
+  ip_address: string | null;
+  user_agent: string | null;
+  request_id: string | null;
+}
+
+export interface AuditLogPage {
+  items: AuditLogEntry[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+

@@ -20,14 +20,16 @@ from core.error_handlers import (
     unhandled_exception_handler,
     validation_exception_handler,
 )
+from core.https_redirect import HTTPSRedirectMiddleware
 from core.logging_config import configure_logging
-from core.middleware import DrainMiddleware, RequestSizeLimitMiddleware
+from core.middleware import AuditMiddleware, DrainMiddleware, RequestSizeLimitMiddleware
 from core.rate_limiter import RateLimitMiddleware
 from core.redis_client import close_redis, get_redis
 from core.security_headers import SecurityHeadersMiddleware
 from core.shutdown import install_shutdown_handler
 from core.tracing import TraceIDMiddleware
 from routers import agent_streams, agents, auth, metrics, orchestrator, settings as settings_router, templates, users
+from routers.audit import router as audit_router
 from routers.pipelines import router as pipelines_router, templates_router as pipeline_templates_router, ws_router as pipelines_ws_router
 from routers.plugins import router as plugins_router
 from routers.tasks import router as tasks_router
@@ -177,11 +179,17 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 # Phase 12.9: Security response headers (HSTS only in production)
 app.add_middleware(SecurityHeadersMiddleware, production=_is_production)
 
+# Issue #40: HTTP→HTTPS redirect (production only — no-op in dev)
+app.add_middleware(HTTPSRedirectMiddleware, production=_is_production)
+
 # Issue #28: Drain middleware — 503 for new requests during graceful shutdown
 app.add_middleware(DrainMiddleware)
 
 # Issue #32: Request body size limit (10 MB default)
 app.add_middleware(RequestSizeLimitMiddleware, max_body_bytes=10 * 1024 * 1024)
+
+# Issue #9: Audit logging for mutating API calls
+app.add_middleware(AuditMiddleware)
 
 # Issue #29: Distributed trace IDs on every request/response
 app.add_middleware(TraceIDMiddleware)
@@ -207,6 +215,7 @@ app.add_middleware(
 # ── Routers ───────────────────────────────────────────────────────────────────
 
 app.include_router(auth.router)
+app.include_router(audit_router)
 app.include_router(pipelines_router)
 app.include_router(pipeline_templates_router)
 app.include_router(pipelines_ws_router)

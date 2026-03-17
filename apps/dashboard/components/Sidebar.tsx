@@ -26,6 +26,7 @@ import {
   FileCode,
   Zap,
   Puzzle,
+  ClipboardList,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAuth } from "@/hooks/useAuth";
@@ -42,6 +43,7 @@ const NAV_ITEMS = [
   { href: "/templates", label: "Templates", icon: FileCode },
   { href: "/templates/editor", label: "Template Editor", icon: FileCode },
   { href: "/plugins", label: "Plugins", icon: Puzzle },
+  { href: "/audit", label: "Audit Log", icon: ClipboardList },
   { href: "/settings", label: "Settings", icon: Settings },
   { href: "/users", label: "Users", icon: Users },
 ];

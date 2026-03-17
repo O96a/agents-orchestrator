@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { AuthProvider } from "@/hooks/AuthContext";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -30,8 +31,10 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-gray-950 text-gray-100`}
       >
         <ThemeProvider>
-          {children}
-          <Toaster position="top-right" theme="dark" richColors closeButton />
+          <AuthProvider>
+            {children}
+            <Toaster position="top-right" theme="dark" richColors closeButton />
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -2,8 +2,8 @@
 
 /**
  * app/page.tsx — Dashboard Overview: server resource strip + capacity badge +
- * agent grid + quick actions + system alerts.
- * Phase 5, Tasks 5.1, 5.2, 5.3, 5.4
+ * agent grid + quick actions + activity feed.
+ * Phase 5, Tasks 5.1, 5.2, 5.3, 5.4 | Issue #9: Activity Feed
  */
 
 import { useEffect, useRef, useState, useCallback } from "react";
@@ -20,11 +20,12 @@ import {
   RefreshCw,
   Plus,
   ChevronRight,
+  Activity,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useServerMetrics, useAgentMetrics, useMetricsConnected } from "@/hooks/useServerMetrics";
 import { apiFetch } from "@/lib/api";
-import type { AgentResponse, AgentStatus, CapacityResponse } from "@/lib/types";
+import type { AgentResponse, AgentStatus, AuditLogEntry, AuditLogPage, CapacityResponse } from "@/lib/types";
 
 // ── Resource bar ───────────────────────────────────────────────────────────────
 
@@ -199,6 +200,66 @@ function AgentCard({ agent, onAction }: { agent: AgentResponse; onAction: (actio
   );
 }
 
+// ── Activity Feed (Issue #9) ───────────────────────────────────────────────────
+
+const ACTION_COLORS: Record<string, string> = {
+  spawn:   "bg-green-900/60 text-green-300",
+  stop:    "bg-gray-700 text-gray-400",
+  pause:   "bg-yellow-900/60 text-yellow-300",
+  resume:  "bg-blue-900/60 text-blue-300",
+  delete:  "bg-red-900/60 text-red-300",
+  create:  "bg-teal-900/60 text-teal-300",
+  update:  "bg-purple-900/60 text-purple-300",
+  login:   "bg-indigo-900/60 text-indigo-300",
+  execute: "bg-orange-900/60 text-orange-300",
+};
+
+function ActivityFeed() {
+  const [entries, setEntries] = useState<AuditLogEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    apiFetch<AuditLogPage>("/audit/logs?limit=20")
+      .then((p) => setEntries(p.items))
+      .catch(() => setEntries([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <div className="p-5 rounded-xl border border-gray-800 bg-gray-900">
+      <div className="flex items-center gap-2 mb-4">
+        <Activity size={14} className="text-gray-400" />
+        <h2 className="text-sm font-medium text-gray-400 uppercase tracking-wider">Recent Activity</h2>
+      </div>
+      {loading ? (
+        <div className="space-y-2">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="h-8 rounded bg-gray-800 animate-pulse" />
+          ))}
+        </div>
+      ) : entries.length === 0 ? (
+        <p className="text-gray-600 text-xs text-center py-4">No activity yet</p>
+      ) : (
+        <ul className="space-y-1.5 max-h-72 overflow-y-auto">
+          {entries.map((e) => {
+            const color = ACTION_COLORS[e.action] ?? "bg-gray-800 text-gray-400";
+            const when = new Date(e.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            return (
+              <li key={e.id} className="flex items-center gap-2 text-xs">
+                <span className={`px-1.5 py-0.5 rounded font-mono uppercase ${color}`}>{e.action}</span>
+                {e.resource_type && (
+                  <span className="text-gray-500">{e.resource_type}</span>
+                )}
+                <span className="ml-auto text-gray-600 tabular-nums">{when}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // ── Main page ──────────────────────────────────────────────────────────────────
 
 export default function DashboardPage() {
@@ -364,6 +425,9 @@ export default function DashboardPage() {
             <p className="text-xs text-gray-500 mt-1">Live server telemetry, sparklines, capacity analysis</p>
           </Link>
         </div>
+
+        {/* Activity feed (Issue #9) */}
+        <ActivityFeed />
       </div>
     </AppShell>
   );

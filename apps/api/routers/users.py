@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
-from core.dependencies import get_current_user, require_admin
+from core.dependencies import get_current_user, invalidate_user_cache, require_admin
 from core.security import hash_password
 from models.user import User
 from schemas.users import UserCreate, UserPasswordChange, UserResponse, UserUpdate
@@ -105,6 +105,7 @@ async def update_user(
 
     await db.commit()
     await db.refresh(user)
+    await invalidate_user_cache(str(user_id))
     return user
 
 
@@ -137,4 +138,5 @@ async def deactivate_user(
     user = await _get_user_or_404(user_id, db)
     user.status = "deactivated"
     await db.commit()
+    await invalidate_user_cache(str(user_id))
     return Response(status_code=status.HTTP_204_NO_CONTENT)

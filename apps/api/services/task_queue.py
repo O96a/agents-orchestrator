@@ -350,3 +350,53 @@ async def pending_count(redis: aioredis.Redis, role: str) -> int:
         return 0
     except aioredis.ResponseError:
         return 0
+
+
+# ── Priority aging / boost (Issue #43) ───────────────────────────────────────
+
+
+async def boost_stale_tasks(
+    age_minutes: int = 30,
+    boost_amount: int = 1,
+) -> int:
+    """Boost the priority of pending tasks that have been waiting too long.
+
+    Tasks waiting longer than ``age_minutes`` have their priority decreased
+    (lower number = higher priority) by ``boost_amount``, clamped to 1.
+
+    Returns the number of tasks boosted.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    from core.database import AsyncSessionLocal
+    from models.task import Task
+    from sqlalchemy import select, update
+
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=age_minutes)
+    try:
+        async with AsyncSessionLocal() as db:
+            # Find pending tasks older than cutoff that aren't already at max priority
+            result = await db.execute(
+                select(Task).where(
+                    Task.status == "pending",
+                    Task.created_at <= cutoff,
+                    Task.priority > 1,
+                )
+            )
+            stale = result.scalars().all()
+            if not stale:
+                return 0
+            for task in stale:
+                task.priority = max(1, task.priority - boost_amount)
+            await db.commit()
+            if stale:
+                logger.info(
+                    "Priority aging: boosted %d stale pending tasks (cutoff=%s)",
+                    len(stale),
+                    cutoff.isoformat(),
+                )
+            return len(stale)
+    except Exception as exc:
+        logger.error("boost_stale_tasks failed: %s", exc)
+        return 0
+

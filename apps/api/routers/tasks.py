@@ -1,10 +1,12 @@
 """
-routers/tasks.py — Task list, detail, and retry endpoints.
+routers/tasks.py — Task list, detail, retry, and priority endpoints.
 
 Task 6.11:
-  GET  /tasks               — list tasks (filter by pipeline_id, status)
-  GET  /tasks/{id}          — task detail
-  POST /tasks/{id}/retry    — retry a failed task
+  GET   /tasks               — list tasks (filter by pipeline_id, status)
+  GET   /tasks/{id}          — task detail
+  POST  /tasks/{id}/retry    — retry a failed task
+Issue #43:
+  PATCH /tasks/{id}/priority — update task priority (1=highest, 10=lowest)
 """
 
 from __future__ import annotations
@@ -15,7 +17,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -140,3 +143,36 @@ async def retry_task(
 
     await db.refresh(task)
     return task
+
+
+# ── Priority update (Issue #43) ────────────────────────────────────────────────
+
+
+class TaskPriorityUpdate(BaseModel):
+    priority: int = Field(..., ge=1, le=10, description="Priority: 1=highest, 10=lowest")
+
+
+@router.patch("/{task_id}/priority", response_model=TaskResponse)
+async def update_task_priority(
+    task_id: uuid.UUID,
+    payload: TaskPriorityUpdate,
+    _: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> Task:
+    """Update the execution priority of a pending task.
+
+    Priority range: 1 (highest) to 10 (lowest). Only pending tasks can be
+    reprioritised — running or completed tasks are rejected with 409.
+    """
+    task = await _get_task_or_404(task_id, db)
+    if task.status not in ("pending",):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot reprioritise a task with status '{task.status}'",
+        )
+    task.priority = payload.priority
+    await db.commit()
+    await db.refresh(task)
+    logger.info("Task %s priority updated → %d", task_id, payload.priority)
+    return task
+

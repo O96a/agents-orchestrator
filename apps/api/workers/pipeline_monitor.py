@@ -123,9 +123,16 @@ async def _check_pipelines() -> None:
 async def _monitor_loop() -> None:
     """Main monitor loop — runs indefinitely until cancelled."""
     logger.info("Pipeline monitor started (poll interval: %ss)", _POLL_INTERVAL)
+    _boost_counter = 0
     while True:
         try:
             await _check_pipelines()
+            # Run priority aging every ~5 min (60 cycles × 5 s)
+            _boost_counter += 1
+            if _boost_counter >= 60:
+                from services.task_queue import boost_stale_tasks
+                await boost_stale_tasks(age_minutes=30, boost_amount=1)
+                _boost_counter = 0
         except asyncio.CancelledError:
             break
         except Exception as exc:

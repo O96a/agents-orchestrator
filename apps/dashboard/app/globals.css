@@ -1,8 +1,32 @@
 @import "tailwindcss";
 
+/* ── Theme tokens ────────────────────────────────────────────────────────── */
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* Surface tokens used by components */
+  --surface-base:    #f9fafb;   /* gray-50  */
+  --surface-raised:  #ffffff;   /* white    */
+  --surface-overlay: #f3f4f6;   /* gray-100 */
+  --border-subtle:   #e5e7eb;   /* gray-200 */
+  --text-muted:      #6b7280;   /* gray-500 */
+  --text-secondary:  #374151;   /* gray-700 */
+  --text-primary:    #111827;   /* gray-900 */
+}
+
+.dark {
+  --background: #030712;        /* gray-950 */
+  --foreground: #f9fafb;        /* gray-50  */
+
+  --surface-base:    #111827;   /* gray-900 */
+  --surface-raised:  #1f2937;   /* gray-800 */
+  --surface-overlay: #374151;   /* gray-700 */
+  --border-subtle:   #374151;   /* gray-700 */
+  --text-muted:      #9ca3af;   /* gray-400 */
+  --text-secondary:  #d1d5db;   /* gray-300 */
+  --text-primary:    #f9fafb;   /* gray-50  */
 }
 
 @theme inline {
@@ -12,15 +36,51 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* ── Light-mode overrides for hardcoded Tailwind classes ─────────────────── */
+/* Components use dark colors by default; these rules flip them in light mode. */
+
+:root:not(.dark) {
+  /* Layout surfaces */
+  .bg-gray-950   { background-color: #f9fafb !important; }
+  .bg-gray-900   { background-color: #ffffff !important; }
+  .bg-gray-800   { background-color: #f3f4f6 !important; }
+  .bg-gray-700   { background-color: #e5e7eb !important; }
+
+  /* Borders */
+  .border-gray-800 { border-color: #e5e7eb !important; }
+  .border-gray-700 { border-color: #d1d5db !important; }
+
+  /* Text */
+  .text-white       { color: #111827 !important; }
+  .text-gray-100    { color: #1f2937 !important; }
+  .text-gray-300    { color: #374151 !important; }
+  .text-gray-400    { color: #6b7280 !important; }
+  .text-gray-500    { color: #9ca3af !important; }
+
+  /* Hover states */
+  .hover\:bg-gray-800:hover { background-color: #e5e7eb !important; }
+  .hover\:bg-gray-700:hover { background-color: #d1d5db !important; }
+  .hover\:text-white:hover  { color: #111827 !important; }
+
+  /* Card/panel backgrounds */
+  .bg-gray-800\/40 { background-color: rgb(243 244 246 / 0.4) !important; }
+
+  /* Input fields */
+  input.bg-gray-800,
+  textarea.bg-gray-800,
+  select.bg-gray-800 {
+    background-color: #f9fafb !important;
+    border-color: #d1d5db !important;
+    color: #111827 !important;
+  }
+
+  /* Toaster light override */
+  --tw-ring-color: #3b82f6;
+}
+
