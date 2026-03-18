@@ -139,10 +139,9 @@ function SpawnDialog({
           method: "POST",
           body: JSON.stringify({
             name: count > 1 ? `${name}-${i + 1}` : name,
-            template_name: template.name,
+            template: template.name,
             mode,
-            count: 1,
-            config_override: {},
+            resources: {},
           }),
         });
       }

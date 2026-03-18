@@ -17,13 +17,13 @@ function getToken(): string | null {
   return localStorage.getItem("access_token");
 }
 
-type FetchOptions = RequestInit & { skipAuth?: boolean };
+type FetchOptions = RequestInit & { skipAuth?: boolean; timeoutMs?: number };
 
 export async function apiFetch<T>(
   path: string,
   options: FetchOptions = {}
 ): Promise<T> {
-  const { skipAuth = false, ...init } = options;
+  const { skipAuth = false, timeoutMs = 15000, ...init } = options;
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -37,10 +37,25 @@ export async function apiFetch<T>(
     }
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers,
+      signal: init.signal ?? controller.signal,
+    });
+  } catch (err) {
+    clearTimeout(timeout);
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error(`Request to ${path} timed out after ${timeoutMs}ms`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeout);
+  }
 
   if (response.status === 401) {
     // Clear stale token and redirect to login

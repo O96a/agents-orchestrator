@@ -173,9 +173,11 @@ async def send_agent_message(
 
 
 async def _exec_agent_message(agent: Agent, message: str) -> str:
-    """Execute a message send to the agent container via docker exec.
+    """Write the message to /tmp/inbox_msg inside the container via docker exec.
 
-    Returns the stdout output as the agent response, or an error string.
+    Uses base64 encoding to safely pass arbitrary message content through the
+    shell without injection risk. Works for both isolated and collaborative
+    containers (docker exec does not require network access).
     """
     if not agent.container_id or agent.status != "running":
         return f"[Agent {agent.name} is not running — message queued]"
@@ -183,17 +185,20 @@ async def _exec_agent_message(agent: Agent, message: str) -> str:
     loop = asyncio.get_event_loop()
 
     def _exec():
+        import base64
         try:
             client = get_docker()
             container = client.containers.get(agent.container_id)
-            # Check if an agent inbox script is available
-            result = container.exec_run(
-                cmd=["sh", "-c", f"echo {json.dumps(message)} > /tmp/inbox_msg && cat /tmp/inbox_msg 2>/dev/null || echo 'Message received'"],
-                stdout=True,
+            encoded = base64.b64encode(message.encode()).decode()
+            container.exec_run(
+                cmd=["sh", "-c", f"echo {encoded} | base64 -d > /tmp/inbox_msg"],
+                stdout=False,
                 stderr=False,
             )
-            output = result.output.decode("utf-8", errors="replace").strip() if result.output else ""
-            return output or f"Message delivered to {agent.name}"
+            return (
+                f"Message delivered to {agent.name} inbox (/tmp/inbox_msg). "
+                "The agent will process it on its next task cycle."
+            )
         except Exception as exc:
             return f"[delivery error: {exc}]"
 

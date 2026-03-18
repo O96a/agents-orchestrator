@@ -53,45 +53,52 @@ export interface TemplateDetailResponse extends TemplateResponse {
 
 // ── Agent types ───────────────────────────────────────────────────────────────
 
-export type AgentStatus = "running" | "stopped" | "paused" | "error" | "pending";
+export type AgentStatus = "running" | "stopped" | "error" | "pending" | "paused";
 export type AgentMode = "isolated" | "collaborative";
 
 export interface AgentResponse {
   id: string;
   name: string;
-  template_name: string;
-  template_version: string;
+  template: string;
+  image: string;
   status: AgentStatus;
   mode: AgentMode;
   container_id: string | null;
-  config_override: Record<string, unknown>;
-  persistence: string;
-  version: number;
+  container_url: string | null;
+  resources: Record<string, unknown>;
   spawned_by: string | null;
   created_at: string;
   updated_at: string;
   last_heartbeat: string | null;
-  task_count: number;
-  error_message?: string | null;
-}
-
-export interface AgentVersionResponse {
-  id: string;
-  agent_id: string;
-  version: number;
-  template_name: string;
-  template_version: string;
-  config_override: Record<string, unknown>;
-  change_reason: string | null;
-  created_at: string;
 }
 
 export interface AgentSpawnRequest {
   name: string;
-  template_name: string;
+  template: string;
   mode: AgentMode;
-  count: number;
-  config_override: Record<string, unknown>;
+  resources: Record<string, unknown>;
+}
+
+export interface AgentConfigResponse {
+  llm_provider: string;
+  llm_model: string;
+  llm_context_window: number;
+  available_models: string[];
+  tools: string[];
+  available_tools: string[];
+  plugins: string[];
+  max_concurrent_tasks: number;
+  system_prompt: string;
+  memory: string;
+  cpu: string;
+  network_mode: string;
+}
+
+export interface AgentConfigUpdate {
+  llm_model?: string;
+  system_prompt?: string;
+  tools?: string[];
+  max_concurrent_tasks?: number;
 }
 
 // ── Metric types (Phase 3) ────────────────────────────────────────────────────
@@ -181,7 +188,7 @@ export interface MetricAggregateResponse {
 
 // ── Orchestrator types (Phase 4) ──────────────────────────────────────────────
 
-export type IntentType = "deploy" | "task" | "query" | "manage" | "settings" | "chat";
+export type IntentType = "deploy" | "query" | "manage" | "chat";
 
 export interface ChatMessage {
   role: "user" | "assistant" | "system";
@@ -218,113 +225,6 @@ export interface RecommendationResponse {
   suggestions: string[];
   resource_summary: Record<string, number>;
   runnable_templates: string[];
-}
-
-// ── Pipeline types (Phase 6) ──────────────────────────────────────────────────
-
-export type PipelineStatus = "pending" | "running" | "completed" | "failed" | "cancelled";
-export type TaskStatus = "pending" | "running" | "completed" | "failed" | "cancelled";
-
-export interface TaskDetail {
-  id: string;
-  pipeline_id: string;
-  agent_id: string | null;
-  role: string;
-  prompt: string;
-  depends_on: string[];
-  is_feedback: boolean;
-  feedback_for: string | null;
-  status: TaskStatus;
-  priority: number;
-  result: string | null;
-  token_input: number;
-  token_output: number;
-  duration_ms: number | null;
-  attempts: number;
-  max_attempts: number;
-  created_at: string;
-  started_at: string | null;
-  completed_at: string | null;
-}
-
-export interface PipelineSummary {
-  id: string;
-  name: string | null;
-  user_input: string;
-  status: PipelineStatus;
-  channel: string;
-  task_count: number;
-  created_at: string;
-  started_at: string | null;
-  completed_at: string | null;
-}
-
-export interface PipelineDetail {
-  id: string;
-  name: string | null;
-  user_input: string;
-  status: PipelineStatus;
-  channel: string;
-  channel_user_id: string | null;
-  template_id: string | null;
-  result: string | null;
-  created_by: string | null;
-  created_at: string;
-  started_at: string | null;
-  completed_at: string | null;
-  tasks: TaskDetail[];
-}
-
-export interface PipelineTemplateResponse {
-  id: string;
-  name: string;
-  description: string | null;
-  category: string | null;
-  plan: Record<string, unknown>;
-  variables: unknown[];
-  use_count: number;
-  created_at: string;
-}
-
-export interface PipelineUpdateEvent {
-  type: "pipeline_update";
-  pipeline_id: string;
-  status: PipelineStatus;
-  task_statuses: Record<string, TaskStatus>;
-  ts: number;
-}
-
-// ── DAG Builder types (Phase 9) ──────────────────────────────────────────────
-
-export interface DagNodeData {
-  role: string;
-  description: string;
-  priority: number;
-  agentId?: string;
-  [key: string]: unknown; // ReactFlow requires index signature
-}
-
-export interface DagEdgeMeta {
-  isFeedback: boolean;
-}
-
-export interface AgentMemoryResponse {
-  agent_id: string;
-  content: string;
-  updated_at: string | null;
-}
-
-export interface ModelCompareRequest {
-  prompt: string;
-  model: string;
-  agent_model?: string;
-}
-
-export interface ModelCompareResult {
-  model: string;
-  output: string;
-  duration_ms: number;
-  error?: string;
 }
 
 // ── WebSocket streaming token events ─────────────────────────────────────────

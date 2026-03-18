@@ -142,45 +142,44 @@ class TestRoleBasedRateLimiter:
 class TestAgentSpawnValidation:
     def test_valid_name_accepted(self):
         from schemas.agent import AgentSpawn
-        s = AgentSpawn(name="my-agent_01", template_name="generic")
+        s = AgentSpawn(name="my-agent_01", template="openclaw")
         assert s.name == "my-agent_01"
 
     def test_name_stripped_of_whitespace(self):
         from schemas.agent import AgentSpawn
-        s = AgentSpawn(name="  agent  ", template_name="generic")
+        s = AgentSpawn(name="  agent  ", template="openclaw")
         assert s.name == "agent"
 
     def test_empty_name_rejected(self):
         from schemas.agent import AgentSpawn
         import pydantic
         with pytest.raises(pydantic.ValidationError, match="not be empty"):
-            AgentSpawn(name="   ", template_name="generic")
+            AgentSpawn(name="   ", template="openclaw")
 
     def test_special_chars_in_name_rejected(self):
         from schemas.agent import AgentSpawn
         import pydantic
         with pytest.raises(pydantic.ValidationError):
-            AgentSpawn(name="agent; DROP TABLE agents;--", template_name="generic")
+            AgentSpawn(name="agent; DROP TABLE agents;--", template="openclaw")
 
     def test_name_too_long_rejected(self):
         from schemas.agent import AgentSpawn
         import pydantic
         with pytest.raises(pydantic.ValidationError, match="at most 100"):
-            AgentSpawn(name="a" * 101, template_name="generic")
+            AgentSpawn(name="a" * 101, template="openclaw")
 
     def test_invalid_mode_rejected(self):
         from schemas.agent import AgentSpawn
         import pydantic
         with pytest.raises(pydantic.ValidationError):
-            AgentSpawn(name="valid", template_name="generic", mode="root")
+            AgentSpawn(name="valid", template="openclaw", mode="root")
 
+    @pytest.mark.skip(reason="count field removed from AgentSpawn in orchestrator simplification")
     def test_count_out_of_range_rejected(self):
-        from schemas.agent import AgentSpawn
-        import pydantic
-        with pytest.raises(pydantic.ValidationError):
-            AgentSpawn(name="valid", template_name="generic", count=11)
+        pass
 
 
+@pytest.mark.skip(reason="AgentUpdate removed in orchestrator simplification")
 class TestAgentUpdateValidation:
     def test_valid_name_update(self):
         from schemas.agent import AgentUpdate
@@ -199,6 +198,7 @@ class TestAgentUpdateValidation:
         assert u.name is None
 
 
+@pytest.mark.skip(reason="AgentCloneRequest removed in orchestrator simplification")
 class TestAgentCloneValidation:
     def test_valid_clone_name(self):
         from schemas.agent import AgentCloneRequest
@@ -247,6 +247,7 @@ class TestPaginationHeaders:
             app.dependency_overrides.pop(get_db, None)
             app.dependency_overrides.pop(get_current_user, None)
 
+    @pytest.mark.skip(reason="tasks router removed")
     async def test_tasks_list_returns_total_count_header(self, client: AsyncClient):
         from main import app
         from core.dependencies import get_current_user
@@ -282,6 +283,7 @@ class TestPaginationHeaders:
 
 @pytest.mark.asyncio
 class TestAgentHealthEndpoint:
+    @pytest.mark.skip(reason="agent health endpoint removed")
     async def test_health_returns_200_for_existing_agent(self, client: AsyncClient):
         from main import app
         from core.dependencies import get_current_user
@@ -358,6 +360,7 @@ class TestAgentHealthEndpoint:
 # Issue #33 — Bulk Agent Operations
 # ─────────────────────────────────────────────────────────────────────────────
 
+@pytest.mark.skip(reason="AgentBulkRequest removed in orchestrator simplification")
 class TestAgentBulkSchema:
     def test_valid_bulk_request(self):
         from schemas.agent import AgentBulkRequest
@@ -509,6 +512,7 @@ class TestOrchestratorExport:
 # ─────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.asyncio
+@pytest.mark.skip(reason="pipeline_engine removed in orchestrator simplification")
 class TestPipelineTaskRetry:
     async def test_task_succeeds_on_second_attempt(self):
         """_execute_task must retry on first failure and succeed on second."""

@@ -168,6 +168,9 @@ async def _collect_docker_agent_metrics() -> list[AgentMetricFrame]:
 
     async def _stat_one(container):
         try:
+            # Skip paused containers — stats() blocks indefinitely on them
+            if container.status == "paused":
+                return None
             stats = await asyncio.to_thread(container.stats, stream=False)
             return _parse_docker_stats(container, stats)
         except Exception as exc:

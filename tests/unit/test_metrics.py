@@ -487,19 +487,27 @@ class TestSpawnGuardIntegration:
         mock_guard.reason = "Insufficient RAM"
         mock_guard.detail = {"free_ram_mb": 100, "required_ram_mb": 600}
 
+        mock_template = MagicMock()
+        mock_template.metadata.name = "openclaw"
+        mock_template.metadata.version = "1.0"
+        mock_template.spec.resources.memory = "512Mi"
+        mock_template.spec.resources.cpu = "0.5"
+        mock_template.spec.resources.disk = "1Gi"
+        mock_template.spec.network.defaultMode = "isolated"
+        mock_template.spec.container.image = "openclaw:latest"
+        mock_template.spec.container.entrypoint = None
+        mock_template.spec.container.command = None
+        mock_template.spec.container.healthCheck = None
+        mock_template.spec.security.runAsUser = 1000
+        mock_template.spec.security.readOnlyRootfs = False
+        mock_template.spec.security.dropCapabilities = []
+        mock_template.spec.security.noNewPrivileges = True
+
         with (
             patch.object(resource_guard, "pre_flight_check", new=AsyncMock(return_value=mock_guard)),
             patch(
                 "services.template_registry.get_by_name",
-                return_value=MagicMock(
-                    metadata=MagicMock(name="generic", version="1.0"),
-                    spec=MagicMock(
-                        resources=MagicMock(memory="512Mi", cpu="0.5", disk="1Gi"),
-                        network=MagicMock(defaultMode="isolated"),
-                        container=MagicMock(image="generic:latest", entrypoint=None, command=None, healthCheck=None),
-                        security=MagicMock(runAsUser=1000, readOnlyRootfs=False, dropCapabilities=[], noNewPrivileges=True),
-                    ),
-                ),
+                return_value=mock_template,
             ),
             patch("core.security.decode_access_token", return_value={"sub": "00000000-0000-0000-0000-000000000001"}),
         ):
@@ -519,10 +527,9 @@ class TestSpawnGuardIntegration:
                 "/agents",
                 json={
                     "name": "test-agent",
-                    "template_name": "generic",
+                    "template": "openclaw",
                     "mode": "isolated",
-                    "count": 1,
-                    "config_override": {},
+                    "resources": {},
                 },
                 headers={"Authorization": "Bearer faketoken"},
             )

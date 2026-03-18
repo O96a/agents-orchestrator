@@ -82,6 +82,7 @@ def _make_agent(agent_id: uuid.UUID) -> MagicMock:
 # ── Test: POST /pipelines/from-dag (9.6) ──────────────────────────────────────
 
 
+@pytest.mark.skip(reason="Pipeline feature removed in orchestrator simplification")
 @pytest.mark.asyncio
 class TestPipelineFromDag:
     """Tests for the DAG-based pipeline creation endpoint used by the pipeline builder."""
@@ -223,6 +224,7 @@ class TestMetricsHistory:
 # ── Test: Collaboration view data (9.8) ───────────────────────────────────────
 
 
+@pytest.mark.skip(reason="Pipeline feature removed in orchestrator simplification")
 @pytest.mark.asyncio
 class TestCollaborationView:
     """Tests that pipeline detail endpoint provides data for the collaboration view."""
@@ -293,6 +295,7 @@ class TestModelOverride:
 # ── Test: Template editor — pipeline-templates endpoint (9.12) ────────────────
 
 
+@pytest.mark.skip(reason="Pipeline templates feature removed in orchestrator simplification")
 @pytest.mark.asyncio
 class TestPipelineTemplates:
     """Tests for pipeline template CRUD used by the template editor."""
@@ -333,6 +336,7 @@ class TestPipelineTemplates:
 # ── Test: Available models endpoint (9.9) ─────────────────────────────────────
 
 
+@pytest.mark.skip(reason="/agents/models/available endpoint removed in orchestrator simplification")
 @pytest.mark.asyncio
 class TestAvailableModels:
     """Tests for the GET /agents/models/available endpoint."""

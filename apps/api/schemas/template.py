@@ -69,6 +69,7 @@ class TemplateSpec(BaseModel):
     volumes: list[TemplateVolume] = []
     llm: TemplateLLM | None = None
     capabilities: dict[str, Any] = {}
+    systemPrompt: str = ""
 
 
 class TemplateMetadata(BaseModel):

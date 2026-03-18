@@ -154,7 +154,7 @@ function AgentCard({ agent, onAction }: { agent: AgentResponse; onAction: (actio
       </div>
 
       <div className="flex items-center justify-between text-xs text-gray-500">
-        <span>{agent.template_name}</span>
+        <span>{agent.template}</span>
         <span
           className={`w-2 h-2 rounded-full ${agent.status === "running" && isAlive ? "bg-green-500 animate-pulse" : "bg-gray-600"}`}
           title={isAlive ? "Heartbeat OK" : "No heartbeat"}

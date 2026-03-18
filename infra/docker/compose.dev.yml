@@ -7,6 +7,8 @@ name: agentic-lab-dev
 networks:
   internal:
     driver: bridge
+  traefik_public:
+    external: true
 
 services:
   # ── FastAPI backend ─────────────────────────────────────────────
@@ -43,9 +45,19 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload --proxy-headers --forwarded-allow-ips="*"
     networks:
       - internal
+      - traefik_public
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik_public"
+      - "traefik.http.routers.agentic-api-dev.rule=Host(`agent-lab.mehaisi.com`) && (PathPrefix(`/api`) || PathPrefix(`/ws`))"
+      - "traefik.http.routers.agentic-api-dev.entrypoints=web,websecure"
+      - "traefik.http.routers.agentic-api-dev.priority=20"
+      - "traefik.http.routers.agentic-api-dev.middlewares=agentic-strip-api-dev"
+      - "traefik.http.middlewares.agentic-strip-api-dev.stripprefix.prefixes=/api"
+      - "traefik.http.services.agentic-api-dev.loadbalancer.server.port=8000"
 
   # ── Next.js dashboard ───────────────────────────────────────────
   dashboard:
@@ -60,14 +72,22 @@ services:
       - /app/node_modules
       - /app/.next
     environment:
-      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8002}
-      - NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL:-ws://localhost:8002}
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://agent-lab.mehaisi.com/api}
+      - NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL:-wss://agent-lab.mehaisi.com/ws}
     env_file:
       - ../../.env
     depends_on:
       - api
     networks:
       - internal
+      - traefik_public
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik_public"
+      - "traefik.http.routers.agentic-dashboard-dev.rule=Host(`agent-lab.mehaisi.com`)"
+      - "traefik.http.routers.agentic-dashboard-dev.entrypoints=web,websecure"
+      - "traefik.http.routers.agentic-dashboard-dev.priority=10"
+      - "traefik.http.services.agentic-dashboard-dev.loadbalancer.server.port=3000"
 
   # ── PostgreSQL ──────────────────────────────────────────────────
   postgres:

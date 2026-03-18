@@ -58,7 +58,7 @@ class TestDatabaseModule:
 
 
 class TestModelsRegistered:
-    """All 14+ tables should be registered on Base.metadata after import."""
+    """All expected tables should be registered on Base.metadata after import."""
 
     def test_all_tables_registered(self):
         import models  # noqa: F401 — triggers all model imports
@@ -69,10 +69,7 @@ class TestModelsRegistered:
             "users",
             "api_keys",
             "agents",
-            "agent_versions",
-            "pipelines",
-            "pipeline_templates",
-            "tasks",
+            "templates",
             "events",
             "agent_metrics",
             "schedules",
@@ -81,6 +78,7 @@ class TestModelsRegistered:
             "webhooks",
             "tool_plugins",
             "system_settings",
+            "audit_logs",
         }
         assert expected.issubset(table_names), (
             f"Missing tables: {expected - table_names}"

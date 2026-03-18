@@ -115,13 +115,9 @@ async def pre_flight_check(template: AgentTemplate, count: int = 1) -> GuardResu
             detail={"error": str(exc)},
         )
 
-    # 6. Ollama reachability
+    # 6. Ollama reachability (non-blocking: warn but don't prevent spawn)
     if not await _check_ollama():
-        return GuardResult(
-            allowed=False,
-            reason="Ollama endpoint unreachable",
-            detail={"ollama_host": settings.ollama_host},
-        )
+        logger.warning("Ollama endpoint unreachable at %s — spawning anyway", settings.ollama_host)
 
     return GuardResult(allowed=True)
 

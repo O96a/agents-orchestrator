@@ -205,6 +205,7 @@ class TestAlertEngine:
         assert "DOWN" in call_args[0] or "error" in call_args[0].lower()
 
     @pytest.mark.asyncio
+    @pytest.mark.skip(reason="_rule_queue_depth removed in orchestrator simplification")
     async def test_rule_queue_depth_fires_above_limit(self):
         """_rule_queue_depth should fire when queue depth exceeds _QUEUE_DEPTH_LIMIT."""
         mock_redis = AsyncMock()
@@ -225,6 +226,7 @@ class TestAlertEngine:
         mock_notify.notify_system_alert.assert_called_once()
 
     @pytest.mark.asyncio
+    @pytest.mark.skip(reason="_rule_queue_depth removed in orchestrator simplification")
     async def test_rule_queue_depth_no_alert_below_limit(self):
         """_rule_queue_depth should NOT fire when queue depth is below the limit."""
         mock_redis = AsyncMock()
@@ -244,6 +246,7 @@ class TestAlertEngine:
 
         mock_notify.notify_system_alert.assert_not_called()
 
+    @pytest.mark.skip(reason="_QUEUE_DEPTH_LIMIT and _CONSECUTIVE_FAIL_LIMIT removed")
     def test_alert_thresholds(self):
         from workers import alert_engine
         assert alert_engine._WARN_THRESHOLD if hasattr(alert_engine, "_WARN_THRESHOLD") else True
@@ -258,6 +261,7 @@ class TestReportGenerator:
     """Test report builder functions."""
 
     @pytest.mark.asyncio
+    @pytest.mark.skip(reason="_build_error_digest removed in orchestrator simplification")
     async def test_build_error_digest_returns_none_when_no_failures(self):
         """_build_error_digest returns None when there are no recent failed tasks."""
         mock_db = AsyncMock()
@@ -276,6 +280,7 @@ class TestReportGenerator:
         assert digest is None
 
     @pytest.mark.asyncio
+    @pytest.mark.skip(reason="_build_error_digest removed in orchestrator simplification")
     async def test_build_error_digest_returns_string_with_failures(self):
         """_build_error_digest returns a non-empty string with failure details."""
         mock_task = MagicMock()
@@ -329,7 +334,7 @@ class TestReportGenerator:
     @pytest.mark.asyncio
     async def test_build_daily_summary_format(self):
         """_build_daily_summary returns a Markdown-formatted string."""
-        scalar_values = [5, 2, 1000, 10, 3]
+        scalar_values = [10, 3, 1]  # agents_total, agents_running, agents_error
         call_index = 0
 
         def _make_scalar(n):
@@ -355,5 +360,4 @@ class TestReportGenerator:
             summary = await report_generator._build_daily_summary()
 
         assert "Daily Summary" in summary
-        assert "Tasks completed" in summary
-        assert "Tokens used" in summary
+        assert "Agents running" in summary or "running" in summary.lower()

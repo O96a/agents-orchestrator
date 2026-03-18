@@ -14,7 +14,7 @@ spec:
   container:
     image: "node:20-bookworm-slim"
     entrypoint: ["/bin/sh", "-c"]
-    command: ["node /agent/bootstrap.js"]
+    command: ["mkdir -p /agent/workspace /agent/output && while true; do sleep 30; done"]
     workingDir: "/agent"
     healthCheck:
       command: ["node", "-e", "process.exit(0)"]
@@ -35,7 +35,7 @@ spec:
 
   security:
     readOnlyRootfs: false
-    dropCapabilities: ["ALL"]
+    dropCapabilities: ["NET_RAW"]
     noNewPrivileges: true
     seccompProfile: "default"
     runAsUser: 0

@@ -37,7 +37,6 @@ from core.telemetry import (
 )
 from models.event import Event
 from models.metric import MetricAggregate
-from models.task import Task
 from schemas.metrics import (
     CapacityResponse,
     MetricAggregateResponse,

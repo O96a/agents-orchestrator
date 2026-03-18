@@ -1,12 +1,10 @@
 """
 workers/report_generator.py — Scheduled report generation and delivery.
-Phase 10, Tasks 10.7 + 10.8
 
 Reports
 -------
-* **Daily summary**   — runs at midnight UTC; task totals, error rate, top agents.
-* **Weekly performance** — runs every Sunday midnight UTC; 7-day aggregates.
-* **Error digest**    — runs every hour; lists recent failures if any occurred.
+* **Daily summary**   — runs at midnight UTC; agent status totals.
+* **Weekly digest**   — runs every Monday UTC; 7-day agent overview.
 
 Delivery
 --------
@@ -27,7 +25,6 @@ from sqlalchemy import func, select
 from core.database import AsyncSessionLocal
 from core.redis_client import get_redis
 from models.agent import Agent
-from models.task import Task
 from services import notification_service
 
 logger = logging.getLogger(__name__)
@@ -41,31 +38,12 @@ _running: bool = False
 
 
 async def _build_daily_summary() -> str:
-    """Compose a daily task-performance summary."""
+    """Compose a daily agent activity summary."""
     now = datetime.now(tz=timezone.utc)
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    date_str = day_start.strftime("%Y-%m-%d")
 
     async with AsyncSessionLocal() as db:
-        completed = (await db.execute(
-            select(func.count()).where(
-                Task.status == "completed",
-                Task.created_at >= day_start,
-            )
-        )).scalar_one()
-
-        failed = (await db.execute(
-            select(func.count()).where(
-                Task.status == "failed",
-                Task.created_at >= day_start,
-            )
-        )).scalar_one()
-
-        tokens = (await db.execute(
-            select(func.sum(Task.token_input + Task.token_output)).where(
-                Task.created_at >= day_start
-            )
-        )).scalar_one() or 0
-
         agents_total = (await db.execute(
             select(func.count()).select_from(Agent)
         )).scalar_one()
@@ -74,83 +52,36 @@ async def _build_daily_summary() -> str:
             select(func.count()).where(Agent.status == "running")
         )).scalar_one()
 
-    total = completed + failed
-    error_rate = round(failed / total * 100, 1) if total else 0.0
-    date_str = day_start.strftime("%Y-%m-%d")
+        agents_error = (await db.execute(
+            select(func.count()).where(Agent.status == "error")
+        )).scalar_one()
 
     return (
-        f"📊 *Daily Summary — {date_str}*\n"
-        f"✅ Tasks completed: {completed}\n"
-        f"❌ Tasks failed: {failed}\n"
-        f"📉 Error rate: {error_rate}%\n"
-        f"🔤 Tokens used: {tokens:,}\n"
-        f"🤖 Agents: {agents_running} running / {agents_total} total"
+        f"\U0001F4CA *Daily Summary \u2014 {date_str}*\n"
+        f"\U0001F916 Agents running: {agents_running}\n"
+        f"\U0001F4CB Agents total: {agents_total}\n"
+        f"\u274C Agents in error: {agents_error}"
     )
 
 
 async def _build_weekly_summary() -> str:
-    """Compose a 7-day performance digest."""
+    """Compose a 7-day agent activity digest."""
     now = datetime.now(tz=timezone.utc)
-    week_start = now - timedelta(days=7)
-
-    async with AsyncSessionLocal() as db:
-        completed = (await db.execute(
-            select(func.count()).where(
-                Task.status == "completed",
-                Task.created_at >= week_start,
-            )
-        )).scalar_one()
-
-        failed = (await db.execute(
-            select(func.count()).where(
-                Task.status == "failed",
-                Task.created_at >= week_start,
-            )
-        )).scalar_one()
-
-        tokens = (await db.execute(
-            select(func.sum(Task.token_input + Task.token_output)).where(
-                Task.created_at >= week_start
-            )
-        )).scalar_one() or 0
-
-    total = completed + failed
-    error_rate = round(failed / total * 100, 1) if total else 0.0
-    from_str = week_start.strftime("%Y-%m-%d")
+    from_str = (now - timedelta(days=7)).strftime("%Y-%m-%d")
     to_str = now.strftime("%Y-%m-%d")
 
-    return (
-        f"📈 *Weekly Performance Report ({from_str} → {to_str})*\n"
-        f"✅ Tasks completed: {completed}\n"
-        f"❌ Tasks failed: {failed}\n"
-        f"📉 Error rate: {error_rate}%\n"
-        f"🔤 Tokens used: {tokens:,}"
-    )
-
-
-async def _build_error_digest() -> str | None:
-    """Return an error digest if there were failures in the last hour, else None."""
-    now = datetime.now(tz=timezone.utc)
-    hour_start = now - timedelta(hours=1)
-
     async with AsyncSessionLocal() as db:
-        result = await db.execute(
-            select(Task).where(
-                Task.status == "failed",
-                Task.created_at >= hour_start,
-            ).limit(10)
-        )
-        failed_tasks = list(result.scalars().all())
+        agents_total = (await db.execute(
+            select(func.count()).select_from(Agent)
+        )).scalar_one()
+        agents_running = (await db.execute(
+            select(func.count()).where(Agent.status == "running")
+        )).scalar_one()
 
-    if not failed_tasks:
-        return None
-
-    lines = [f"🚨 *Error Digest — last hour ({len(failed_tasks)} failures)*"]
-    for t in failed_tasks[:5]:
-        lines.append(f"• Task `{str(t.id)[:8]}` | role: {t.role} | attempts: {t.attempts}")
-    if len(failed_tasks) > 5:
-        lines.append(f"... and {len(failed_tasks) - 5} more")
-    return "\n".join(lines)
+    return (
+        f"\U0001F4C8 *Weekly Report ({from_str} \u2192 {to_str})*\n"
+        f"\U0001F916 Agents running: {agents_running} / {agents_total} total"
+    )
 
 
 # ── Idempotency guards ────────────────────────────────────────────────────────
@@ -195,19 +126,6 @@ async def _maybe_send_reports() -> None:
                 force=True,
             )
             logger.info("report_generator: weekly summary sent")
-
-    # Hourly error digest — if there are failures
-    hour_key = now.strftime("error-digest:%Y-%m-%dT%H")
-    if not await _already_sent(hour_key, 3_600):
-        digest = await _build_error_digest()
-        if digest:
-            await notification_service.notify(
-                "system.alert",
-                digest,
-                payload={"report_type": "error_digest"},
-                force=True,
-            )
-            logger.info("report_generator: error digest sent")
 
 
 # ── Background loop ───────────────────────────────────────────────────────────

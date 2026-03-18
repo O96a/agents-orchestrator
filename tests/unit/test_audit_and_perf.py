@@ -303,6 +303,7 @@ class TestHTTPSRedirectMiddleware:
 # Issue #43 — Task priority endpoint
 # ─────────────────────────────────────────────────────────────────────────────
 
+@pytest.mark.skip(reason="Task priority endpoint removed (tasks feature deleted)")
 class TestTaskPriorityEndpoint:
     @pytest.mark.asyncio
     async def test_priority_update_requires_auth(self, client: AsyncClient):
@@ -313,6 +314,7 @@ class TestTaskPriorityEndpoint:
         assert resp.status_code == 401
 
 
+@pytest.mark.skip(reason="Task queue service deleted in orchestrator simplification")
 class TestPriorityBoost:
     @pytest.mark.asyncio
     async def test_boost_stale_tasks_no_stale_returns_zero(self):

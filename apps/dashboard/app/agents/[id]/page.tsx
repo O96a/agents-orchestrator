@@ -9,7 +9,6 @@
 
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams } from "next/navigation";
-import dynamic from "next/dynamic";
 import {
   LineChart,
   Line,
@@ -25,21 +24,16 @@ import {
   Terminal,
   MessageSquare,
   Activity,
-  FileText,
-  History,
   Container,
   Send,
-  Save,
   RefreshCw,
   ChevronLeft,
+  Settings,
 } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
-import type { AgentResponse, AgentVersionResponse } from "@/lib/types";
-
-// Lazy-load Monaco editor to avoid SSR issues
-const MonacoEditor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
+import type { AgentResponse, AgentConfigResponse } from "@/lib/types";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -155,7 +149,7 @@ function AgentTerminal({ agentId, status }: { agentId: string; status: string })
 
 // ── AgentChat component (Task 5.7) ─────────────────────────────────────────────
 
-function AgentChat({ agentId }: { agentId: string }) {
+function AgentChat({ agentId, status }: { agentId: string; status: string }) {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -172,7 +166,7 @@ function AgentChat({ agentId }: { agentId: string }) {
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
   const send = async () => {
-    if (!input.trim() || sending) return;
+    if (!input.trim() || sending || status !== "running") return;
     const msg = input.trim();
     setInput("");
     setSending(true);
@@ -240,13 +234,13 @@ function AgentChat({ agentId }: { agentId: string }) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-          placeholder="Send a message…"
-          disabled={sending}
+          placeholder={status !== "running" ? "Agent is not running" : "Send a message…"}
+          disabled={sending || status !== "running"}
           className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 disabled:opacity-50"
         />
         <button
           onClick={send}
-          disabled={sending || !input.trim()}
+          disabled={sending || !input.trim() || status !== "running"}
           className="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg disabled:opacity-50 transition-colors"
         >
           <Send size={14} />
@@ -325,34 +319,52 @@ function ResourceTimeline({ agentId }: { agentId: string }) {
   );
 }
 
-// ── Memory viewer (Task 5.9) ───────────────────────────────────────────────────
 
-function MemoryViewer({ agentId }: { agentId: string }) {
-  const [content, setContent] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+// ── AgentConfigPanel component ─────────────────────────────────────────────────────
+
+type ConfigForm = {
+  llm_model: string;
+  system_prompt: string;
+  tools: string[];
+  max_concurrent_tasks: number;
+};
+
+function AgentConfigPanel({ agentId }: { agentId: string }) {
+  const [config, setConfig] = useState<AgentConfigResponse | null>(null);
+  const [form, setForm] = useState<ConfigForm | null>(null);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  const loadMemory = useCallback(async () => {
+  const loadConfig = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiFetch<{ content: string }>(`/agents/${agentId}/memory`);
-      setContent(res.content);
-    } catch { setContent("# Memory\n\nFailed to load."); } finally {
+      const c = await apiFetch<AgentConfigResponse>(`/agents/${agentId}/config`);
+      setConfig(c);
+      setForm({
+        llm_model: c.llm_model,
+        system_prompt: c.system_prompt,
+        tools: [...c.tools],
+        max_concurrent_tasks: c.max_concurrent_tasks,
+      });
+    } catch (err) {
+      toast.error("Failed to load config", { description: err instanceof Error ? err.message : String(err) });
+    } finally {
       setLoading(false);
     }
   }, [agentId]);
 
-  useEffect(() => { loadMemory(); }, [loadMemory]);
+  useEffect(() => { loadConfig(); }, [loadConfig]);
 
   const save = async () => {
-    if (content === null) return;
+    if (!form) return;
     setSaving(true);
     try {
-      await apiFetch(`/agents/${agentId}/memory`, {
-        method: "PUT",
-        body: JSON.stringify({ content }),
+      const updated = await apiFetch<AgentConfigResponse>(`/agents/${agentId}/config`, {
+        method: "PATCH",
+        body: JSON.stringify(form),
       });
-      toast.success("Memory saved");
+      setConfig(updated);
+      toast.success("Configuration saved");
     } catch (err) {
       toast.error("Save failed", { description: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -360,92 +372,125 @@ function MemoryViewer({ agentId }: { agentId: string }) {
     }
   };
 
+  const toggleTool = (tool: string) => {
+    setForm((f) => {
+      if (!f) return f;
+      const next = new Set(f.tools);
+      next.has(tool) ? next.delete(tool) : next.add(tool);
+      return { ...f, tools: Array.from(next) };
+    });
+  };
+
+  if (loading || !config || !form) {
+    return <div className="animate-pulse h-full bg-gray-800 rounded-lg" />;
+  }
+
   return (
-    <div className="flex flex-col h-full space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-xs text-gray-400">
-          <FileText size={12} />
-          MEMORY.md
-        </span>
-        <button
-          onClick={save}
-          disabled={saving || loading || content === null}
-          className="flex items-center gap-1.5 text-xs px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg disabled:opacity-50 transition-colors"
+    <div className="space-y-6 overflow-y-auto h-full pr-1">
+      {/* LLM Model */}
+      <div className="space-y-2">
+        <label className="text-xs text-gray-400 font-medium uppercase tracking-wide">LLM Model</label>
+        <select
+          value={form.llm_model}
+          onChange={(e) => setForm((f) => f ? { ...f, llm_model: e.target.value } : f)}
+          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
         >
-          <Save size={12} />
-          {saving ? "Saving…" : "Save"}
-        </button>
-      </div>
-      {loading ? (
-        <div className="flex-1 bg-gray-900 rounded-lg animate-pulse" />
-      ) : (
-        <div className="flex-1 min-h-0 border border-gray-800 rounded-lg overflow-hidden">
-          <MonacoEditor
-            height="100%"
-            language="markdown"
-            theme="vs-dark"
-            value={content ?? ""}
-            onChange={(v) => setContent(v ?? "")}
-            options={{
-              minimap: { enabled: false },
-              fontSize: 13,
-              lineNumbers: "on",
-              wordWrap: "on",
-              scrollBeyondLastLine: false,
-              renderWhitespace: "none",
-            }}
-          />
+          {config.available_models.map((m) => (
+            <option key={m} value={m}>{m}</option>
+          ))}
+        </select>
+        <div className="flex gap-4 text-xs text-gray-500">
+          <span>Provider: {config.llm_provider}</span>
+          <span>Context window: {config.llm_context_window.toLocaleString()} tokens</span>
         </div>
-      )}
-    </div>
-  );
-}
+      </div>
 
-// ── Version history panel ──────────────────────────────────────────────────────
+      {/* System Prompt */}
+      <div className="space-y-2">
+        <label className="text-xs text-gray-400 font-medium uppercase tracking-wide">System Prompt</label>
+        <textarea
+          value={form.system_prompt}
+          onChange={(e) => setForm((f) => f ? { ...f, system_prompt: e.target.value } : f)}
+          rows={7}
+          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white font-mono placeholder-gray-600 focus:outline-none focus:border-blue-500 resize-none"
+        />
+      </div>
 
-function VersionHistory({ agentId }: { agentId: string }) {
-  const [history, setHistory] = useState<AgentVersionResponse[]>([]);
+      {/* Tools */}
+      <div className="space-y-2">
+        <label className="text-xs text-gray-400 font-medium uppercase tracking-wide">Enabled Tools</label>
+        <div className="grid grid-cols-2 gap-1">
+          {config.available_tools.map((tool) => (
+            <label key={tool} className="flex items-center gap-2 cursor-pointer px-2 py-1.5 rounded hover:bg-gray-800 transition-colors">
+              <input
+                type="checkbox"
+                checked={form.tools.includes(tool)}
+                onChange={() => toggleTool(tool)}
+                className="accent-blue-500"
+              />
+              <span className="text-xs text-gray-300 font-mono">{tool}</span>
+            </label>
+          ))}
+        </div>
+      </div>
 
-  useEffect(() => {
-    apiFetch<AgentVersionResponse[]>(`/agents/${agentId}/history`).then(setHistory).catch(() => {});
-  }, [agentId]);
+      {/* Max Concurrent Tasks */}
+      <div className="space-y-2">
+        <label className="text-xs text-gray-400 font-medium uppercase tracking-wide">Max Concurrent Tasks</label>
+        <input
+          type="number"
+          min={1}
+          max={10}
+          value={form.max_concurrent_tasks}
+          onChange={(e) => setForm((f) => f ? { ...f, max_concurrent_tasks: Math.max(1, parseInt(e.target.value, 10) || 1) } : f)}
+          className="w-24 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+        />
+      </div>
 
-  return (
-    <div className="space-y-2">
-      <span className="flex items-center gap-1.5 text-xs text-gray-400">
-        <History size={12} />
-        Version History
-      </span>
-      {history.length === 0 ? (
-        <p className="text-xs text-gray-600">No version history recorded.</p>
-      ) : (
-        <div className="space-y-2">
-          {history.map((v) => (
-            <div key={v.id} className="bg-gray-800 rounded-lg p-3 text-xs">
-              <div className="flex justify-between mb-1">
-                <span className="text-white font-medium">v{v.version}</span>
-                <span className="text-gray-500">{new Date(v.created_at).toLocaleString()}</span>
-              </div>
-              <p className="text-gray-400">{v.template_name} v{v.template_version}</p>
-              {v.change_reason && <p className="text-gray-500 italic mt-1">{v.change_reason}</p>}
+      {/* Read-only: Infrastructure */}
+      <div className="space-y-3 pt-3 border-t border-gray-800">
+        <label className="text-xs text-gray-400 font-medium uppercase tracking-wide">Infrastructure (read-only)</label>
+        <div className="grid grid-cols-3 gap-3">
+          {[{ label: "Memory", value: config.memory }, { label: "CPU", value: config.cpu }, { label: "Network", value: config.network_mode }].map(({ label, value }) => (
+            <div key={label} className="bg-gray-800 rounded-lg p-3">
+              <p className="text-xs text-gray-500 mb-0.5">{label}</p>
+              <p className="text-sm text-white font-mono">{value}</p>
             </div>
           ))}
         </div>
-      )}
+        {config.plugins.length > 0 && (
+          <div className="flex gap-1.5 flex-wrap">
+            {config.plugins.map((p) => (
+              <span key={p} className="text-xs bg-purple-900 text-purple-300 px-2 py-0.5 rounded-full font-mono">{p}</span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Save */}
+      <div className="flex justify-end pt-2">
+        <button
+          onClick={save}
+          disabled={saving}
+          className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm rounded-lg transition-colors disabled:opacity-50"
+        >
+          {saving ? "Saving…" : "Save Configuration"}
+        </button>
+      </div>
     </div>
   );
 }
 
+
 // ── Main page ──────────────────────────────────────────────────────────────────
 
-type Tab = "terminal" | "chat" | "metrics" | "memory" | "history";
+type Tab = "terminal" | "chat" | "metrics" | "config";
 
 const TABS: { key: Tab; label: string; icon: React.ElementType }[] = [
   { key: "terminal", label: "Terminal", icon: Terminal },
   { key: "chat", label: "Chat", icon: MessageSquare },
   { key: "metrics", label: "Metrics", icon: Activity },
-  { key: "memory", label: "Memory", icon: FileText },
-  { key: "history", label: "History", icon: History },
+  { key: "config", label: "Config", icon: Settings },
 ];
 
 export default function AgentDetailPage() {
@@ -469,6 +514,12 @@ export default function AgentDetailPage() {
 
   const handleAction = async (action: string) => {
     try {
+      if (action === "delete") {
+        await apiFetch(`/agents/${id}`, { method: "DELETE" });
+        toast.success("Agent deleted");
+        window.location.href = "/agents";
+        return;
+      }
       const updated = await apiFetch<AgentResponse>(`/agents/${id}/${action}`, { method: "POST" });
       setAgent(updated);
       toast.success(`Agent ${action} successful`);
@@ -493,13 +544,12 @@ export default function AgentDetailPage() {
                 <div className="flex items-center gap-3">
                   <h1 className="text-xl font-bold text-white">{agent.name}</h1>
                   <StatusBadge status={agent.status} />
-                  <span className="text-xs text-gray-500">{agent.template_name} v{agent.template_version}</span>
+                  <span className="text-xs text-gray-500">{agent.template}</span>
                 </div>
                 <div className="flex items-center gap-4 text-xs text-gray-500 mt-1">
                   <span className="flex items-center gap-1"><Container size={10} /> {agent.container_id ? agent.container_id.slice(0, 12) : "no container"}</span>
                   <span>Mode: {agent.mode}</span>
-                  <span>Tasks: {agent.task_count}</span>
-                  <span>Version: {agent.version}</span>
+                  {agent.container_url && <span><a href={agent.container_url} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">Open UI</a></span>}
                   {agent.last_heartbeat && <span>Heartbeat: {new Date(agent.last_heartbeat).toLocaleTimeString()}</span>}
                 </div>
               </div>
@@ -511,7 +561,16 @@ export default function AgentDetailPage() {
                   </>
                 )}
                 {agent.status === "paused" && (
-                  <button onClick={() => handleAction("resume")} className="text-sm px-3 py-1.5 bg-green-900 hover:bg-green-800 text-green-300 rounded-lg transition-colors">Resume</button>
+                  <>
+                    <button onClick={() => handleAction("resume")} className="text-sm px-3 py-1.5 bg-green-900 hover:bg-green-800 text-green-300 rounded-lg transition-colors">Resume</button>
+                    <button onClick={() => handleAction("stop")} className="text-sm px-3 py-1.5 bg-red-900 hover:bg-red-800 text-red-300 rounded-lg transition-colors">Stop</button>
+                  </>
+                )}
+                {(agent.status === "stopped" || agent.status === "error") && (
+                  <>
+                    <button onClick={() => handleAction("restart")} className="text-sm px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-blue-300 rounded-lg transition-colors">Restart</button>
+                    <button onClick={() => handleAction("delete")} className="text-sm px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-400 rounded-lg transition-colors">Delete</button>
+                  </>
                 )}
                 <button onClick={loadAgent} className="text-sm px-2 py-1.5 text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors">
                   <RefreshCw size={14} />
@@ -548,10 +607,9 @@ export default function AgentDetailPage() {
           ) : agent ? (
             <div className="h-full bg-gray-900 rounded-xl border border-gray-800 p-4">
               {activeTab === "terminal" && <AgentTerminal agentId={agent.id} status={agent.status} />}
-              {activeTab === "chat" && <AgentChat agentId={agent.id} />}
+              {activeTab === "chat" && <AgentChat agentId={agent.id} status={agent.status} />}
               {activeTab === "metrics" && <ResourceTimeline agentId={agent.id} />}
-              {activeTab === "memory" && <MemoryViewer agentId={agent.id} />}
-              {activeTab === "history" && <VersionHistory agentId={agent.id} />}
+              {activeTab === "config" && <AgentConfigPanel agentId={agent.id} />}
             </div>
           ) : null}
         </div>

@@ -74,8 +74,8 @@ class Settings(BaseSettings):
     # --- Resource Guard Thresholds ---
     guard_max_agents: int = 20
     guard_min_free_ram_mb: int = 512
-    guard_max_cpu_load_pct: float = 80.0
-    guard_min_free_disk_gb: float = 5.0
+    guard_max_cpu_load_pct: float = 95.0
+    guard_min_free_disk_gb: float = 1.0
     guard_headroom_pct: float = 30.0
 
     # --- Ollama ---

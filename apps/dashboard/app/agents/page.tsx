@@ -45,35 +45,20 @@ function AgentRow({
         <p className="text-white font-medium text-sm">{agent.name}</p>
         <p className="text-xs text-gray-500 font-mono">{truncate(agent.id, 12)}</p>
       </td>
-      <td className="py-3 px-4 text-sm text-gray-300">{agent.template_name}</td>
+      <td className="py-3 px-4 text-sm text-gray-300">{agent.template}</td>
       <td className="py-3 px-4">
         <StatusBadge status={agent.status} />
-        {agent.status === "error" && agent.error_message && (
-          <p className="text-[10px] text-red-400 mt-0.5 max-w-[180px] truncate" title={agent.error_message}>
-            {agent.error_message}
-          </p>
-        )}
       </td>
       <td className="py-3 px-4 text-sm text-gray-400">{agent.mode}</td>
       <td className="py-3 px-4 text-sm text-gray-400">{createdAt}</td>
       <td className="py-3 px-4">
         <div className="flex gap-1 flex-wrap">
           {agent.status === "running" && (
-            <>
-              <ActionBtn label="Pause" onClick={() => onAction("pause", agent)} color="yellow" />
-              <ActionBtn label="Stop" onClick={() => onAction("stop", agent)} color="red" />
-            </>
+            <ActionBtn label="Stop" onClick={() => onAction("stop", agent)} color="red" />
           )}
-          {agent.status === "paused" && (
-            <ActionBtn label="Resume" onClick={() => onAction("resume", agent)} color="green" />
-          )}
-          {agent.status === "stopped" && (
+          {(agent.status === "stopped" || agent.status === "error" || agent.status === "pending") && (
             <ActionBtn label="Delete" onClick={() => onAction("delete", agent)} color="red" />
           )}
-          {agent.status === "error" && (
-            <ActionBtn label="Delete" onClick={() => onAction("delete", agent)} color="red" />
-          )}
-          <ActionBtn label="History" onClick={() => onAction("history", agent)} color="gray" />
         </div>
       </td>
     </tr>
@@ -106,78 +91,11 @@ function ActionBtn({
   );
 }
 
-function HistoryModal({
-  agent,
-  onClose,
-}: {
-  agent: AgentResponse;
-  onClose: () => void;
-}) {
-  const [history, setHistory] = useState<
-    Array<{
-      id: string;
-      version: number;
-      template_name: string;
-      template_version: string;
-      change_reason: string | null;
-      created_at: string;
-    }>
-  >([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    apiFetch<typeof history>(`/agents/${agent.id}/history`)
-      .then(setHistory)
-      .finally(() => setLoading(false));
-  }, [agent.id]);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-      <div className="bg-gray-900 border border-gray-700 rounded-xl w-full max-w-lg mx-4 p-6 max-h-[80vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-white">Version history — {agent.name}</h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-white text-xl">✕</button>
-        </div>
-        {loading ? (
-          <p className="text-gray-400 text-sm">Loading…</p>
-        ) : history.length === 0 ? (
-          <p className="text-gray-500 text-sm">No version history recorded yet.</p>
-        ) : (
-          <div className="space-y-3">
-            {history.map((v) => (
-              <div key={v.id} className="bg-gray-800 rounded-lg p-3 text-sm">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-white font-medium">Version {v.version}</span>
-                  <span className="text-xs text-gray-500">
-                    {new Date(v.created_at).toLocaleString()}
-                  </span>
-                </div>
-                <p className="text-gray-400">
-                  Template: {v.template_name} v{v.template_version}
-                </p>
-                {v.change_reason && (
-                  <p className="text-gray-500 text-xs mt-1 italic">{v.change_reason}</p>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        <button
-          onClick={onClose}
-          className="mt-4 w-full px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg text-sm"
-        >
-          Close
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export default function AgentsPage() {
   const [agents, setAgents] = useState<AgentResponse[]>([]);
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [historyAgent, setHistoryAgent] = useState<AgentResponse | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const fetchAgents = useCallback(async () => {
@@ -198,10 +116,6 @@ export default function AgentsPage() {
 
   const handleAction = async (action: string, agent: AgentResponse) => {
     setActionError(null);
-    if (action === "history") {
-      setHistoryAgent(agent);
-      return;
-    }
     try {
       if (action === "delete") {
         await apiFetch(`/agents/${agent.id}`, { method: "DELETE" });
@@ -215,7 +129,6 @@ export default function AgentsPage() {
   };
 
   const runningCount = agents.filter((a) => a.status === "running").length;
-  const pausedCount = agents.filter((a) => a.status === "paused").length;
   const errorCount = agents.filter((a) => a.status === "error").length;
 
   return (
@@ -226,7 +139,7 @@ export default function AgentsPage() {
           <div>
             <h1 className="text-2xl font-bold text-white">Agent Management</h1>
             <p className="text-sm text-gray-400 mt-1">
-              {agents.length} total · {runningCount} running · {pausedCount} paused
+              {agents.length} total · {runningCount} running
               {errorCount > 0 && ` · ${errorCount} error`}
             </p>
           </div>
@@ -293,9 +206,7 @@ export default function AgentsPage() {
         )}
       </div>
 
-      {historyAgent && (
-        <HistoryModal agent={historyAgent} onClose={() => setHistoryAgent(null)} />
-      )}
+      {/* Spawn agent dialog removed — use /templates page */}
     </div>
     </AppShell>
   );

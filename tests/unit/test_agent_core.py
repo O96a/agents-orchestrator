@@ -13,11 +13,17 @@ Issues tested:
   #35 Agent Configuration Diff Viewer
 """
 
+import pytest
+
+# All features tested here (agent memory, versioning, quotas, pause/resume,
+# cloning, hot-reload, status history, config diff) were removed in the
+# simplification to a pure container orchestrator.
+pytestmark = pytest.mark.skip(reason="Tests for removed features (agent memory, versioning, quotas, etc.)")
+
 import uuid
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
 import pytest_asyncio
 from httpx import AsyncClient
 

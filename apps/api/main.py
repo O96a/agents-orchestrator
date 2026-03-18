@@ -4,8 +4,6 @@ Task 1.2 — Phase 12: production hardening additions.
 """
 
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
-
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -30,15 +28,13 @@ from core.shutdown import install_shutdown_handler
 from core.tracing import TraceIDMiddleware
 from routers import agent_streams, agents, auth, metrics, orchestrator, settings as settings_router, templates, users
 from routers.audit import router as audit_router
-from routers.pipelines import router as pipelines_router, templates_router as pipeline_templates_router, ws_router as pipelines_ws_router
 from routers.plugins import router as plugins_router
-from routers.tasks import router as tasks_router
 from routers.webhooks import router as webhooks_router, internal_router as internal_webhooks_router
 from routers.admin import router as admin_router
 from schemas.common import HealthResponse
 from services import metrics_collector, ollama_client, template_registry
 from services import heartbeat_monitor, plugin_manager
-from workers import agent_worker, db_maintenance, pipeline_monitor, alert_engine, report_generator, event_archiver
+from workers import db_maintenance, alert_engine, report_generator, event_archiver
 from workers import security_auditor
 
 # ── Logging — configure before any module imports that use loggers ─────────────
@@ -50,37 +46,6 @@ configure_logging(
 
 import logging  # noqa: E402  (after configure_logging)
 logger = logging.getLogger(__name__)
-
-
-async def _persist_interrupted_tasks() -> None:
-    """
-    Task 12.1 — Persist in-flight task state on graceful shutdown.
-
-    Marks any tasks still in 'running' status as 'interrupted' so operators
-    can see exactly which tasks were dropped and worker recovery (12.2) can
-    decide whether to retry them on the next startup.
-    """
-    from sqlalchemy import select
-    from models.task import Task  # local import to avoid circular at top-level
-
-    try:
-        async with AsyncSessionLocal() as db:
-            result = await db.execute(
-                select(Task).where(Task.status == "running")
-            )
-            running: list[Task] = list(result.scalars().all())
-            if running:
-                now = datetime.now(timezone.utc)
-                for task in running:
-                    task.status = "interrupted"
-                    task.completed_at = now
-                await db.commit()
-                logger.warning(
-                    "Graceful shutdown: persisted %d in-flight task(s) as 'interrupted'",
-                    len(running),
-                )
-    except Exception as exc:
-        logger.error("Failed to persist interrupted tasks: %s", exc)
 
 
 @asynccontextmanager
@@ -103,10 +68,6 @@ async def lifespan(app: FastAPI):
     await plugin_manager.discover_and_load()      # Phase 11: load plugins
     plugin_manager.start_watcher()                # Phase 11: hot-reload watcher
     metrics_collector.start_collector()           # 1-second metric loop
-    pipeline_monitor.start_monitor()              # 5-second pipeline poll
-    # Phase 12.2: Recover interrupted tasks before starting workers
-    await agent_worker.recover_interrupted_tasks()
-    await agent_worker.start_pool()               # Phase 7: agent worker pool
     # Phase 10: telemetry & observability
     heartbeat_monitor.start_monitor()             # heartbeat TTL monitor
     alert_engine.start_engine()                   # rule-based alert engine
@@ -128,13 +89,9 @@ async def lifespan(app: FastAPI):
     yield
 
     # ── Shutdown ──────────────────────────────────────────────────────────────
-    logger.info("Agentic Lab API shutting down — draining active tasks...")
+    logger.info("Agentic Lab API shutting down...")
     from channels.telegram_adapter import stop_telegram_bot
     await stop_telegram_bot()
-    # Stop worker pool (waits for current tasks to finish)
-    await agent_worker.stop_pool()
-    # Phase 12.1: Persist any remaining in-flight tasks to PostgreSQL
-    await _persist_interrupted_tasks()
     # Phase 10 workers
     await event_archiver.stop_archiver()
     await report_generator.stop_generator()
@@ -145,7 +102,6 @@ async def lifespan(app: FastAPI):
     # Phase 12.3: Stop security auditor
     await security_auditor.stop_auditor()
     await metrics_collector.stop_collector()
-    await pipeline_monitor.stop_monitor()
     plugin_manager.stop_watcher()                # Phase 11
     await ollama_client.close_client()
     template_registry.stop_watcher()
@@ -216,10 +172,6 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(audit_router)
-app.include_router(pipelines_router)
-app.include_router(pipeline_templates_router)
-app.include_router(pipelines_ws_router)
-app.include_router(tasks_router)
 app.include_router(templates.router)
 app.include_router(agents.router)
 app.include_router(agent_streams.router)
