@@ -164,8 +164,8 @@ class TestDockerContainerConfig:
         t = self._get_template("openclaw")
         agent_id = uuid.uuid4()
         kwargs = _build_container_kwargs(t, "my-agent", "isolated", agent_id, {})
-        assert kwargs["labels"]["agentic-lab.agent-id"] == str(agent_id)
-        assert kwargs["labels"]["agentic-lab.agent-name"] == "my-agent"
+        assert kwargs["labels"]["agents-orchestrator.agent-id"] == str(agent_id)
+        assert kwargs["labels"]["agents-orchestrator.agent-name"] == "my-agent"
 
     def test_security_constraints_set(self):
         from services.agent_manager import _build_container_kwargs

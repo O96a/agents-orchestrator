@@ -6,27 +6,27 @@
 #   ./scripts/backup.sh [backup_dir]
 #
 # Environment variables (override defaults):
-#   BACKUP_DIR      — destination directory   (default: /var/backups/agentic-lab)
+#   BACKUP_DIR      — destination directory   (default: /var/backups/agents-orchestrator)
 #   BACKUP_RETAIN   — days of backups to keep (default: 7)
-#   PGUSER          — PostgreSQL user          (default: agentic)
+#   PGUSER          — PostgreSQL user          (default: agents)
 #   PGPASSWORD      — PostgreSQL password      (required in production)
 #   PGHOST          — PostgreSQL host          (default: postgres)
 #   PGPORT          — PostgreSQL port          (default: 5432)
-#   PGDATABASE      — database name            (default: agentic_lab)
+#   PGDATABASE      — database name            (default: agents_orchestrator)
 #
 # To run daily via cron (add with `crontab -e`):
-#   0 2 * * * /path/to/agentic-lab/scripts/backup.sh >> /var/log/agentic-lab/backup.log 2>&1
+#   0 2 * * * /path/to/agents-orchestrator/scripts/backup.sh >> /var/log/agents-orchestrator/backup.log 2>&1
 
 set -euo pipefail
 
 # ── Configuration ─────────────────────────────────────────────────────────────
-BACKUP_DIR="${1:-${BACKUP_DIR:-/var/backups/agentic-lab}}"
+BACKUP_DIR="${1:-${BACKUP_DIR:-/var/backups/agents-orchestrator}}"
 BACKUP_RETAIN="${BACKUP_RETAIN:-7}"
-PGUSER="${PGUSER:-agentic}"
+PGUSER="${PGUSER:-agents}"
 PGPASSWORD="${PGPASSWORD:-agentic}"
 PGHOST="${PGHOST:-postgres}"
 PGPORT="${PGPORT:-5432}"
-PGDATABASE="${PGDATABASE:-agentic_lab}"
+PGDATABASE="${PGDATABASE:-agents_orchestrator}"
 
 TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 BACKUP_FILE="${BACKUP_DIR}/backup_${TIMESTAMP}.sql.gz"

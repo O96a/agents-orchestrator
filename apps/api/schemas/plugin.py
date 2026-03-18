@@ -18,7 +18,7 @@ class PluginResponse(BaseModel):
     name: str
     description: str | None = None
     version: str = "1.0.0"
-    author: str = "agentic-lab"
+    author: str = "agents-orchestrator"
     entry_point: str = ""
     enabled: bool = True
     config: dict[str, Any] = Field(default_factory=dict)

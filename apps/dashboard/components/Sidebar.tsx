@@ -73,7 +73,7 @@ export function Sidebar() {
       <div className={`flex items-center gap-2 px-3 h-14 border-b border-gray-800 ${collapsed ? "justify-center" : ""}`}>
         <span className="text-blue-400 text-xl font-bold font-mono shrink-0">⚡</span>
         {!collapsed && (
-          <span className="text-white font-semibold text-sm truncate">Agentic Lab</span>
+          <span className="text-white font-semibold text-sm truncate">Agents Orchestrator</span>
         )}
       </div>
 

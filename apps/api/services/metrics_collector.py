@@ -140,11 +140,11 @@ def _parse_docker_stats(container, stats: dict) -> AgentMetricFrame:
             pass
 
     return AgentMetricFrame(
-        id=labels.get("agentic-lab.agent-id", container.id[:12]),
-        name=labels.get("agentic-lab.agent-name", container.name),
-        template=labels.get("agentic-lab.template", "unknown"),
+        id=labels.get("agents-orchestrator.agent-id", container.id[:12]),
+        name=labels.get("agents-orchestrator.agent-name", container.name),
+        template=labels.get("agents-orchestrator.template", "unknown"),
         status="running",
-        mode=labels.get("agentic-lab.mode", "isolated"),
+        mode=labels.get("agents-orchestrator.mode", "isolated"),
         cpu_pct=round(max(cpu_pct, 0.0), 2),
         mem_mb=round(mem_mb, 1),
         mem_limit_mb=round(mem_limit_mb, 1),
@@ -158,10 +158,10 @@ def _parse_docker_stats(container, stats: dict) -> AgentMetricFrame:
 
 
 async def _collect_docker_agent_metrics() -> list[AgentMetricFrame]:
-    """Collect per-container stats for all agentic-lab agent containers (Task 3.2)."""
+    """Collect per-container stats for all agents-orchestrator agent containers (Task 3.2)."""
     try:
         client = get_docker()
-        containers = client.containers.list(filters={"label": "agentic-lab.agent-id"})
+        containers = client.containers.list(filters={"label": "agents-orchestrator.agent-id"})
     except Exception as exc:
         logger.debug("Docker container list failed: %s", exc)
         return []

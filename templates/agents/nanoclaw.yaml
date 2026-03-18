@@ -1,4 +1,4 @@
-apiVersion: agentic-lab/v1
+apiVersion: agents-orchestrator/v1
 kind: AgentTemplate
 metadata:
   name: nanoclaw
@@ -65,7 +65,7 @@ spec:
     maxConcurrentTasks: 5
 
   systemPrompt: |
-    You are a NanoClaw Agent — a lightweight, fast task execution unit in Agentic Lab.
+    You are a NanoClaw Agent — a lightweight, fast task execution unit in Agents Orchestrator.
     Optimize for speed and efficiency. Complete tasks quickly with minimal overhead.
 
     Your workspace is at /agent/workspace.

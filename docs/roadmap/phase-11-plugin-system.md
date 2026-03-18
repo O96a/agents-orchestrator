@@ -72,7 +72,7 @@ Agent task requires external API data → Agent output contains `<plugin_call na
 | `PLUGIN_SMTP_PORT` | send_email | `587` | SMTP port |
 | `PLUGIN_SMTP_USER` | send_email | _(empty)_ | SMTP username |
 | `PLUGIN_SMTP_PASSWORD` | send_email | _(empty)_ | SMTP password |
-| `PLUGIN_SMTP_FROM` | send_email | `noreply@agentic-lab.local` | From address |
+| `PLUGIN_SMTP_FROM` | send_email | `noreply@agents-orchestrator.local` | From address |
 | `PLUGIN_SMTP_TLS` | send_email | `true` | Use STARTTLS |
 | `PLUGIN_FILE_OPS_BASE_DIR` | file_ops | `/tmp/agentic_lab` | Sandbox directory |
 | `PLUGIN_SHELL_ALLOWLIST` | shell_exec | _(empty — blocks all)_ | Comma-separated allowed commands |

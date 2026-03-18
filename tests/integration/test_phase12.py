@@ -25,7 +25,7 @@ import pytest_asyncio
 
 # ── Configuration ─────────────────────────────────────────────────────────────
 API_BASE = os.getenv("API_BASE_URL", "http://localhost:8000")
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@agentic-lab.local")
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@agents-orchestrator.local")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "change-me")
 
 

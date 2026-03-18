@@ -1,7 +1,7 @@
 """
 migrations/versions/0006_simplify_to_orchestrator.py
 
-Issue #86: Simplify agentic-lab to be a container orchestrator only.
+Issue #86: Simplify agents-orchestrator to be a container orchestrator only.
 
 Changes:
   - Drop tables no longer needed: agent_versions, agent_status_history,

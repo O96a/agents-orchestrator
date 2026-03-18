@@ -1,7 +1,7 @@
 """
 models/agent.py — Simplified Agent ORM model (container orchestrator only).
 
-Issue #86: Agentic-lab is now a pure container orchestrator. Agent intelligence
+Issue #86: Agents-orchestrator is now a pure container orchestrator. Agent intelligence
 (memory, sessions, state) lives inside the spawned OpenClaw / Claude Code
 container. The Agent row is just a handle to the running Docker container.
 """

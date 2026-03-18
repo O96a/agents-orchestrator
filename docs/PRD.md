@@ -1,4 +1,4 @@
-# AGENTIC LAB — Product Requirements Document
+# AGENTS ORCHESTRATOR — Product Requirements Document
 
 ### Unified Agent Operations Platform
 
@@ -10,7 +10,7 @@
 | **Stack** | FastAPI · Next.js 15 · PostgreSQL · Redis · Docker · Prometheus · Ollama |
 | **Author** | Aamer — AI Engineer & Solutions Architect |
 | **Status** | Ready for Implementation |
-| **Repo** | [github.com/O96a/agentic-lab](https://github.com/O96a/agentic-lab) |
+| **Repo** | [github.com/O96a/agents-orchestrator](https://github.com/O96a/agents-orchestrator) |
 | **Lineage** | Merges [mehaisi-swarm](https://github.com/O96a/mehaisi-swarm) + Agetic-Lab Blueprint v1.0 |
 
 ---
@@ -40,7 +40,7 @@
 
 ## 1. Project Overview & Vision
 
-Agentic Lab is a **unified Agent Operations Platform (AgentOps)** that merges two proven systems into one:
+Agents Orchestrator is a **unified Agent Operations Platform (AgentOps)** that merges two proven systems into one:
 
 - **mehaisi-swarm** — A fully implemented multi-agent orchestration engine with 12 completed phases, 432 passing tests, 5 channel integrations (WhatsApp, Telegram, CLI, Web, Webhooks), visual pipeline builder, plugin system, and production hardening.
 - **Agetic-Lab Blueprint** — A monitoring-first architecture with 1-second telemetry resolution, resource-intelligent spawn guards, strict Docker isolation, Prometheus/Grafana observability, and heartbeat-based health tracking.
@@ -89,7 +89,7 @@ The result is a platform where **one admin (you)** controls the entire system �
 
 ## 2. System Architecture
 
-Agentic Lab is composed of seven interconnected layers. Each layer has a single responsibility and communicates with adjacent layers through well-defined contracts.
+Agents Orchestrator is composed of seven interconnected layers. Each layer has a single responsibility and communicates with adjacent layers through well-defined contracts.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────┐
@@ -157,7 +157,7 @@ Agentic Lab is composed of seven interconnected layers. Each layer has a single 
 | Mode | Docker Config | Use Case |
 |---|---|---|
 | **Isolated** | `--network=none`, `--read-only`, `--cap-drop ALL`, egress only to Ollama endpoint | Security-critical agents, untrusted workloads, marketplace agents |
-| **Collaborative** | Shared Docker bridge network `agentic-lab-collab`, inter-container messaging via Redis | Multi-agent pipelines, research teams, agents that need to share data |
+| **Collaborative** | Shared Docker bridge network `agents-collab`, inter-container messaging via Redis | Multi-agent pipelines, research teams, agents that need to share data |
 
 The orchestrator recommends the appropriate mode based on the template and user intent.
 
@@ -230,13 +230,13 @@ The orchestrator recommends the appropriate mode based on the template and user 
 
 ## 4. Agent Template System
 
-The Agent Template System is the core extensibility mechanism of Agentic Lab. Every agent type is defined by a YAML template file. Adding a new agent type requires zero code changes — just drop a YAML file into `templates/agents/`.
+The Agent Template System is the core extensibility mechanism of Agents Orchestrator. Every agent type is defined by a YAML template file. Adding a new agent type requires zero code changes — just drop a YAML file into `templates/agents/`.
 
 ### 4.1 Template Schema
 
 ```yaml
 # templates/agents/claude-code.yaml
-apiVersion: agentic-lab/v1
+apiVersion: agents-orchestrator/v1
 kind: AgentTemplate
 metadata:
   name: claude-code
@@ -315,7 +315,7 @@ spec:
 
   # System prompt template (supports {{variable}} substitution)
   systemPrompt: |
-    You are a Claude Code Agent deployed in Agentic Lab.
+    You are a Claude Code Agent deployed in Agents Orchestrator.
     Your workspace is at /agent/workspace.
     Your outputs should be written to /agent/output.
 
@@ -377,7 +377,7 @@ spec:
 
 ## 5. Intelligent Orchestrator
 
-The Intelligent Orchestrator is the AI brain of Agentic Lab. It replaces file-based control (gemini.md, CLAUDE.md) with a **conversational, dashboard-native intelligence layer** powered by Ollama cloud models.
+The Intelligent Orchestrator is the AI brain of Agents Orchestrator. It replaces file-based control (gemini.md, CLAUDE.md) with a **conversational, dashboard-native intelligence layer** powered by Ollama cloud models.
 
 ### 5.1 Core Responsibilities
 
@@ -504,7 +504,7 @@ Orchestrator: "✅ Pipeline 'quantum-computing-article' complete!
 # Simplified orchestrator service structure
 class OrchestratorService:
     """
-    The intelligent brain of Agentic Lab.
+    The intelligent brain of Agents Orchestrator.
     Processes admin commands, decomposes tasks, manages agents.
     """
 
@@ -545,7 +545,7 @@ class OrchestratorService:
 
 ## 6. Resource Intelligence Layer
 
-The Resource Intelligence Layer is the operational guardian of Agentic Lab. It continuously observes the host server and every running container, enforces spawn guards, and streams live data to the dashboard at **1-second resolution**.
+The Resource Intelligence Layer is the operational guardian of Agents Orchestrator. It continuously observes the host server and every running container, enforces spawn guards, and streams live data to the dashboard at **1-second resolution**.
 
 ### 6.1 Host Metrics (psutil — every 1 second)
 
@@ -799,7 +799,7 @@ All REST endpoints return JSON. Authentication uses Bearer JWT tokens (admin/ope
 
 ## 8. Dashboard Design
 
-The Next.js 15 dashboard is the primary control surface for Agentic Lab. It is organized into distinct views, each serving a specific operational concern. The orchestrator chat panel is accessible as a slide-over from every page.
+The Next.js 15 dashboard is the primary control surface for Agents Orchestrator. It is organized into distinct views, each serving a specific operational concern. The orchestrator chat panel is accessible as a slide-over from every page.
 
 ### 8.1 Layout
 
@@ -1021,7 +1021,7 @@ Reusable pipeline blueprints with variable substitution:
 
 ```yaml
 # templates/pipelines/research-article.yaml
-apiVersion: agentic-lab/v1
+apiVersion: agents-orchestrator/v1
 kind: PipelineTemplate
 metadata:
   name: research-article
@@ -1076,7 +1076,7 @@ The dashboard includes a ReactFlow-based visual pipeline builder:
 
 ## 11. Channel Integrations
 
-Agentic Lab supports 5 input channels. The admin controls the system primarily from the Dashboard, but external operators and users can interact with published agents through messaging channels.
+Agents Orchestrator supports 5 input channels. The admin controls the system primarily from the Dashboard, but external operators and users can interact with published agents through messaging channels.
 
 ### 11.1 Channel Architecture
 
@@ -1445,7 +1445,7 @@ class PluginResult(BaseModel):
     metadata: dict = {}
 
 class BasePlugin(ABC):
-    """Base class for all Agentic Lab plugins."""
+    """Base class for all Agents Orchestrator plugins."""
 
     name: str
     description: str
@@ -1515,7 +1515,7 @@ Result injected:
 ## 14. Project Folder Structure
 
 ```
-agentic-lab/
+agents-orchestrator/
 ├── apps/
 │   ├── api/                                # FastAPI backend (Python)
 │   │   ├── main.py                         # App entry, router registration, lifespan
@@ -1745,12 +1745,12 @@ See [`docs/roadmap/README.md`](roadmap/README.md) for the full index and usage i
 
 ```env
 # ═══════════════════════════════════════════════
-# AGENTIC LAB — Environment Variables
+# AGENTS ORCHESTRATOR — Environment Variables
 # Copy to .env and fill in values
 # ═══════════════════════════════════════════════
 
 # --- General ------------------------------------------------
-APP_NAME=agentic-lab
+APP_NAME=agents-orchestrator
 APP_ENV=development                         # development | production
 DEBUG=true                                  # false in production
 LOG_LEVEL=info                              # debug | info | warning | error
@@ -1765,11 +1765,11 @@ CORS_ORIGINS=http://localhost:3000           # Comma-separated origins
 SECRET_KEY=change-me-to-a-64-char-random-string
 JWT_ALGORITHM=HS256
 JWT_EXPIRE_MINUTES=1440                     # 24 hours
-ADMIN_EMAIL=admin@agentic-lab.local
+ADMIN_EMAIL=admin@agents-orchestrator.local
 ADMIN_PASSWORD=change-me                    # Initial admin password (seed script)
 
 # --- PostgreSQL ---------------------------------------------
-DATABASE_URL=postgresql+asyncpg://agentic:agentic@postgres:5432/agentic_lab
+DATABASE_URL=postgresql+asyncpg://agents:agents@postgres:5432/agents_orchestrator
 DB_POOL_SIZE=20
 DB_MAX_OVERFLOW=10
 
@@ -1783,7 +1783,7 @@ REDIS_SESSION_TTL=86400                     # 24 hours (orchestrator sessions)
 DOCKER_SOCKET=/var/run/docker.sock
 AGENT_NETWORK_ISOLATED=agentic-isolated
 AGENT_NETWORK_COLLAB=agentic-collab
-AGENT_DATA_DIR=/var/lib/agentic-lab/agents  # Host path for agent data volumes
+AGENT_DATA_DIR=/var/lib/agents-orchestrator/agents  # Host path for agent data volumes
 
 # --- Resource Guard Thresholds ------------------------------
 GUARD_MAX_AGENTS=20
@@ -1832,7 +1832,7 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 NEXT_PUBLIC_WS_URL=ws://localhost:8000
 
 # --- Production (Caddy) ------------------------------------
-DOMAIN=agentic-lab.yourdomain.com           # For auto-TLS
+DOMAIN=agents-orchestrator.yourdomain.com           # For auto-TLS
 CADDY_EMAIL=admin@yourdomain.com            # Let's Encrypt email
 ```
 
@@ -1980,7 +1980,7 @@ Phase 1 (Foundation)
 
 ---
 
-*Agentic Lab — Product Requirements Document v1.0*
+*Agents Orchestrator — Product Requirements Document v1.0*
 *Aamer, AI Engineer & Solutions Architect*
 *March 2026*
 you

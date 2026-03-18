@@ -116,7 +116,7 @@ class TelegramAdapter:
         user = await self._get_db_user(self._chat_id(update))
         if user is None:
             await update.message.reply_text(
-                "Your Telegram account is not linked to Agentic Lab.\n"
+                "Your Telegram account is not linked to Agents Orchestrator.\n"
                 "Ask an admin to link your chat ID."
             )
             return False
@@ -149,7 +149,7 @@ class TelegramAdapter:
             )
         else:
             await update.message.reply_text(
-                "Welcome to *Agentic Lab*!\n\n"
+                "Welcome to *Agents Orchestrator*!\n\n"
                 "Your Telegram account is not linked yet.\n"
                 f"Share your chat ID with an admin: `{chat_id}`",
                 parse_mode="Markdown",

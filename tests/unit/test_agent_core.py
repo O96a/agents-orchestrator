@@ -212,7 +212,7 @@ class TestTemplateValidator:
 
     def _valid_template(self) -> dict:
         return {
-            "apiVersion": "agentic-lab/v1",
+            "apiVersion": "agents-orchestrator/v1",
             "kind": "AgentTemplate",
             "metadata": {"name": "test-agent", "version": "1.0.0"},
             "spec": {
@@ -262,7 +262,7 @@ class TestTemplateValidator:
 
     def test_validate_safe_returns_errors_on_invalid(self):
         from services.template_validator import validate_template_safe
-        bad = {"apiVersion": "agentic-lab/v1"}  # missing required fields
+        bad = {"apiVersion": "agents-orchestrator/v1"}  # missing required fields
         errors = validate_template_safe(bad)
         assert len(errors) > 0
 
@@ -783,7 +783,7 @@ class TestAgentCoreEndpoints:
     async def test_validate_template_endpoint_valid(self, auth_client: AsyncClient):
         payload = {
             "raw": {
-                "apiVersion": "agentic-lab/v1",
+                "apiVersion": "agents-orchestrator/v1",
                 "kind": "AgentTemplate",
                 "metadata": {"name": "my-agent", "version": "1.0.0"},
                 "spec": {

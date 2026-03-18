@@ -97,7 +97,7 @@ async def dispatch_webhook(
         "Content-Type": "application/json",
         "X-Hub-Signature-256": signature,
         "X-Agentic-Event": event,
-        "User-Agent": "agentic-lab/1.0",
+        "User-Agent": "agents-orchestrator/1.0",
     }
 
     for attempt, delay in enumerate([0, *delays], start=1):

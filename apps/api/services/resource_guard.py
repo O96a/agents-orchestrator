@@ -84,7 +84,7 @@ async def pre_flight_check(template: AgentTemplate, count: int = 1) -> GuardResu
 
     # 4. Max agent count
     def _count_running_agents() -> int:
-        return len(get_docker().containers.list(filters={"label": "agentic-lab.agent-id"}))
+        return len(get_docker().containers.list(filters={"label": "agents-orchestrator.agent-id"}))
 
     try:
         running = await asyncio.to_thread(_count_running_agents)
@@ -166,7 +166,7 @@ def compute_capacity(templates: list[AgentTemplate]) -> CapacityResponse:
 
     try:
         client = get_docker()
-        running = len(client.containers.list(filters={"label": "agentic-lab.agent-id"}))
+        running = len(client.containers.list(filters={"label": "agents-orchestrator.agent-id"}))
     except DockerException:
         running = 0
 

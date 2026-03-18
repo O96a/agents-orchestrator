@@ -1,9 +1,9 @@
 apiVersion: 1
 
 providers:
-  - name: agentic-lab
+  - name: agents-orchestrator
     orgId: 1
-    folder: "Agentic Lab"
+    folder: "Agents Orchestrator"
     type: file
     disableDeletion: false
     updateIntervalSeconds: 10

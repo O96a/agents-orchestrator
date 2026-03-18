@@ -118,7 +118,7 @@ async def _send_email(message: str, **_kwargs) -> None:
     """Send notification via email (Issue #22)."""
     from services.email_service import send_alert  # lazy import
 
-    subject = "[Agentic Lab] System Notification"
+    subject = "[Agents Orchestrator] System Notification"
     await send_alert(subject=subject, body_text=message)
 
 

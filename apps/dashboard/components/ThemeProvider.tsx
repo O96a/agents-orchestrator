@@ -14,7 +14,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       attribute="class"
       defaultTheme="system"
       enableSystem={true}
-      storageKey="agentic-lab-theme"
+      storageKey="agents-orchestrator-theme"
     >
       {children}
     </NextThemesProvider>

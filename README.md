@@ -1,4 +1,4 @@
-# Agentic Lab
+# Agents Orchestrator
 
 **Unified Agent Operations Platform** — deploy, orchestrate, and monitor AI agents at scale.
 
@@ -28,7 +28,7 @@
 
 ## Overview
 
-Agentic Lab is a production-grade platform for running LLM-powered AI agents inside Docker containers. It provides:
+Agents Orchestrator is a production-grade platform for running LLM-powered AI agents inside Docker containers. It provides:
 
 - **Template-based agent deployment** — define agents as YAML configs; spin them up with one API call.
 - **Intelligent orchestrator** — natural-language task decomposition via Ollama LLMs.
@@ -116,8 +116,8 @@ Agentic Lab is a production-grade platform for running LLM-powered AI agents ins
 ### 1. Clone and configure
 
 ```bash
-git clone https://github.com/your-org/agentic-lab.git
-cd agentic-lab
+git clone https://github.com/your-org/agents-orchestrator.git
+cd agents-orchestrator
 cp .env.example .env   # edit with your values
 ```
 
@@ -125,7 +125,7 @@ Minimum required `.env` values for development:
 
 ```dotenv
 SECRET_KEY=dev-secret-change-me-in-production
-ADMIN_EMAIL=admin@agentic-lab.local
+ADMIN_EMAIL=admin@agents-orchestrator.local
 ADMIN_PASSWORD=change-me
 ```
 
@@ -141,10 +141,10 @@ Services started:
 |---|---|---|
 | FastAPI API | http://localhost:8000 | — |
 | API docs (Swagger) | http://localhost:8000/docs | — |
-| Next.js dashboard | http://localhost:3000 | admin@agentic-lab.local / change-me |
+| Next.js dashboard | http://localhost:3000 | admin@agents-orchestrator.local / change-me |
 | Prometheus | http://localhost:9090 | — |
 | Grafana | http://localhost:3001 | admin / change-me |
-| PostgreSQL | localhost:5432 | agentic / agentic |
+| PostgreSQL | localhost:5432 | agents / agents |
 | Redis | localhost:6379 | — |
 
 ### 3. Run database migrations
@@ -186,7 +186,7 @@ Edit `.env` with production values:
 
 ```dotenv
 # Domain and TLS
-DOMAIN=agentic-lab.yourdomain.com
+DOMAIN=agents-orchestrator.yourdomain.com
 CADDY_EMAIL=admin@yourdomain.com
 
 # Security — generate with: openssl rand -hex 32
@@ -201,7 +201,7 @@ PGPASSWORD=<strong-db-password>
 GRAFANA_ADMIN_PASSWORD=<strong-grafana-password>
 
 # CORS (must match your domain exactly)
-CORS_ORIGINS=https://agentic-lab.yourdomain.com
+CORS_ORIGINS=https://agents-orchestrator.yourdomain.com
 
 # Optional integrations
 TELEGRAM_ENABLED=false
@@ -230,7 +230,7 @@ docker compose -f infra/docker/compose.prod.yml exec api alembic upgrade head
 
 ```bash
 # Health check
-curl https://agentic-lab.yourdomain.com/api/health
+curl https://agents-orchestrator.yourdomain.com/api/health
 
 # Tail API logs
 docker compose -f infra/docker/compose.prod.yml logs -f api
@@ -238,7 +238,7 @@ docker compose -f infra/docker/compose.prod.yml logs -f api
 
 ### 5. Database backups
 
-Backups run automatically at **02:00 UTC daily** via the `backup` container and are stored in the `api_backups` Docker volume (mapped to `/var/backups/agentic-lab`). A **7-day retention policy** is enforced automatically.
+Backups run automatically at **02:00 UTC daily** via the `backup` container and are stored in the `api_backups` Docker volume (mapped to `/var/backups/agents-orchestrator`). A **7-day retention policy** is enforced automatically.
 
 To run a manual backup:
 
@@ -251,12 +251,12 @@ To restore from a backup:
 ```bash
 # Copy backup out of the volume
 docker compose -f infra/docker/compose.prod.yml exec backup \
-  ls /var/backups/agentic-lab/
+  ls /var/backups/agents-orchestrator/
 
 # Restore (replace <file> with the chosen backup filename)
 docker compose -f infra/docker/compose.prod.yml exec -e PGPASSWORD=<pw> postgres \
-  gunzip -c /var/backups/agentic-lab/<file> | \
-  psql -U agentic agentic_lab
+  gunzip -c /var/backups/agents-orchestrator/<file> | \
+  psql -U agents agents_orchestrator
 ```
 
 ### 6. Zero-downtime restart
@@ -286,7 +286,7 @@ All settings load from environment variables or a `.env` file at the repo root.
 | `SECRET_KEY` | `change-me-…` | JWT signing key (min 64 chars in prod) |
 | `DATABASE_URL` | `postgresql+asyncpg://…` | Async PostgreSQL DSN |
 | `REDIS_URL` | `redis://redis:6379/0` | Redis connection string |
-| `DOMAIN` | `agentic-lab.yourdomain.com` | Public domain for Caddy TLS |
+| `DOMAIN` | `agents-orchestrator.yourdomain.com` | Public domain for Caddy TLS |
 | `CADDY_EMAIL` | `admin@yourdomain.com` | Let's Encrypt registration email |
 | `CORS_ORIGINS` | `http://localhost:3000` | Comma-separated allowed origins |
 | `RATE_LIMIT_IP_RPM` | `200` | Per-IP rate limit (requests/minute) |
@@ -301,9 +301,9 @@ All settings load from environment variables or a `.env` file at the repo root.
 | `OLLAMA_FALLBACK_MODEL` | `mistral` | Fallback when primary model is unavailable |
 | `API_WORKERS` | `4` | Number of uvicorn worker processes |
 | `SENTRY_DSN` | `` | Sentry DSN (empty = Sentry disabled) |
-| `BACKUP_DIR` | `/var/backups/agentic-lab` | pg_dump output directory |
+| `BACKUP_DIR` | `/var/backups/agents-orchestrator` | pg_dump output directory |
 | `BACKUP_RETENTION_DAYS` | `7` | Days of backups to retain |
-| `LOG_DIR` | `/var/log/agentic-lab` | JSON log file directory |
+| `LOG_DIR` | `/var/log/agents-orchestrator` | JSON log file directory |
 | `TELEGRAM_ENABLED` | `false` | Enable Telegram bot channel |
 | `TELEGRAM_BOT_TOKEN` | `` | Bot token from @BotFather |
 | `WHATSAPP_ENABLED` | `false` | Enable WhatsApp channel |
@@ -321,7 +321,7 @@ Templates live in `templates/agents/*.yaml`. Every agent requires a metadata blo
 
 ```yaml
 # templates/agents/my-agent.yaml
-apiVersion: agentic-lab/v1
+apiVersion: agents-orchestrator/v1
 kind: AgentTemplate
 
 metadata:
@@ -405,7 +405,7 @@ Interactive documentation is available at `/docs` (Swagger UI) and `/redoc` in d
 # Get a JWT token
 curl -X POST http://localhost:8000/auth/login \
      -H "Content-Type: application/json" \
-     -d '{"email":"admin@agentic-lab.local","password":"change-me"}'
+     -d '{"email":"admin@agents-orchestrator.local","password":"change-me"}'
 # → {"access_token":"eyJ...","token_type":"bearer"}
 
 # Use the token in subsequent requests
@@ -471,14 +471,14 @@ Scraped from `GET /metrics/prometheus`:
 
 | Metric | Type | Description |
 |---|---|---|
-| `agentic_tasks_completed_total` | Counter | Successfully completed tasks |
-| `agentic_tasks_failed_total` | Counter | Failed tasks |
-| `agentic_tokens_used_total` | Counter | Total LLM tokens consumed |
-| `agentic_agent_count` | Gauge | Currently running agents |
-| `agentic_queue_depth` | Gauge | Pending tasks in Redis Streams |
-| `agentic_cpu_percent` | Gauge | Host CPU utilisation |
-| `agentic_ram_free_bytes` | Gauge | Host free RAM |
-| `agentic_disk_free_bytes` | Gauge | Host free disk |
+| `agentic_lab_tasks_completed_total` | Counter | Successfully completed tasks |
+| `agentic_lab_tasks_failed_total` | Counter | Failed tasks |
+| `agentic_lab_tokens_used_total` | Counter | Total LLM tokens consumed |
+| `agentic_lab_agents_running` | Gauge | Currently running agents |
+| `agentic_lab_queue_depth` | Gauge | Pending tasks in Redis Streams |
+| `agentic_lab_cpu_pct` | Gauge | Host CPU utilisation |
+| `agentic_lab_ram_free_gb` | Gauge | Host free RAM |
+| `agentic_lab_disk_free_gb` | Gauge | Host free disk |
 
 ### Structured JSON logs
 
@@ -490,7 +490,7 @@ All log output is in newline-delimited JSON (NDJSON):
 
 Logs are written to **stdout** (always) and **daily-rotating files** in production:
 
-- Location: `/var/log/agentic-lab/api.log` (inside `api_logs` Docker volume)
+- Location: `/var/log/agents-orchestrator/api.log` (inside `api_logs` Docker volume)
 - Rotation: daily at midnight UTC
 - Retention: 30 days
 
@@ -552,7 +552,7 @@ Set `CORS_ORIGINS` to your exact frontend origin(s). Wildcard origins are not ac
 CORS_ORIGINS=http://localhost:3000
 
 # Production
-CORS_ORIGINS=https://agentic-lab.example.com
+CORS_ORIGINS=https://agents-orchestrator.example.com
 ```
 
 ### Optional Sentry integration
@@ -582,7 +582,7 @@ SENTRY_DSN=https://your-key@sentry.io/your-project
 ### Project structure
 
 ```
-agentic-lab/
+agents-orchestrator/
 ├── apps/
 │   ├── api/
 │   │   ├── core/           # Config, DB, security, rate limiter, logging
@@ -716,14 +716,14 @@ locust -f scripts/load_test.py --host http://localhost:8000 \
 
 ## License
 
-MIT © Agentic Lab Authors
+MIT © Agents Orchestrator Contributors
 
 
 ---
 
 ## Overview
 
-Agentic Lab merges the orchestration engine of [mehaisi-swarm](https://github.com/O96a/mehaisi-swarm) with a monitoring-first control plane into one production-grade system. An **Ollama-powered intelligent orchestrator** lets you deploy and manage AI agents conversationally from the dashboard.
+Agents Orchestrator merges the orchestration engine of [mehaisi-swarm](https://github.com/O96a/mehaisi-swarm) with a monitoring-first control plane into one production-grade system. An **Ollama-powered intelligent orchestrator** lets you deploy and manage AI agents conversationally from the dashboard.
 
 ### Key Features
 

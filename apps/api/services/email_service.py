@@ -8,7 +8,7 @@ Configuration via environment variables:
     SMTP_PORT       — SMTP port (default: 587)
     SMTP_USER       — SMTP username (empty = no auth)
     SMTP_PASSWORD   — SMTP password
-    SMTP_FROM       — From address (default: noreply@agentic-lab.local)
+    SMTP_FROM       — From address (default: noreply@agents-orchestrator.local)
     SMTP_USE_TLS    — Use STARTTLS (default: true)
     ALERT_EMAILS    — Comma-separated recipient list
 """
@@ -38,7 +38,7 @@ def _get_smtp_settings() -> dict:
         "port": int(getattr(settings, "smtp_port", 587)),
         "user": getattr(settings, "smtp_user", ""),
         "password": getattr(settings, "smtp_password", ""),
-        "from_addr": getattr(settings, "smtp_from", "noreply@agentic-lab.local"),
+        "from_addr": getattr(settings, "smtp_from", "noreply@agents-orchestrator.local"),
         "use_tls": getattr(settings, "smtp_use_tls", True),
         "recipients": [
             r.strip()
@@ -143,9 +143,9 @@ async def send_alert(
 async def send_test_email(recipient: str) -> bool:
     """Send a test email to a single recipient (admin verification)."""
     return await send_alert(
-        subject="[Agentic Lab] Test email",
+        subject="[Agents Orchestrator] Test email",
         body_text=(
-            "This is a test email from Agentic Lab.\n\n"
+            "This is a test email from Agents Orchestrator.\n\n"
             "If you received this, your SMTP configuration is working correctly."
         ),
         recipients=[recipient],
@@ -157,33 +157,33 @@ async def send_test_email(recipient: str) -> bool:
 
 async def alert_agent_down(agent_name: str, agent_id: str, reason: str) -> None:
     await send_alert(
-        subject=f"[Agentic Lab] Agent DOWN: {agent_name}",
+        subject=f"[Agents Orchestrator] Agent DOWN: {agent_name}",
         body_text=(
             f"Agent '{agent_name}' (ID: {agent_id}) has gone down.\n\n"
             f"Reason: {reason}\n\n"
-            "Please check the Agentic Lab dashboard for details."
+            "Please check the Agents Orchestrator dashboard for details."
         ),
     )
 
 
 async def alert_pipeline_failed(pipeline_name: str, run_id: str, error: str) -> None:
     await send_alert(
-        subject=f"[Agentic Lab] Pipeline FAILED: {pipeline_name}",
+        subject=f"[Agents Orchestrator] Pipeline FAILED: {pipeline_name}",
         body_text=(
             f"Pipeline '{pipeline_name}' (Run ID: {run_id}) has failed.\n\n"
             f"Error: {error}\n\n"
-            "Please check the Agentic Lab dashboard for details."
+            "Please check the Agents Orchestrator dashboard for details."
         ),
     )
 
 
 async def alert_resource_threshold(metric: str, value: float, threshold: float) -> None:
     await send_alert(
-        subject=f"[Agentic Lab] Resource threshold exceeded: {metric}",
+        subject=f"[Agents Orchestrator] Resource threshold exceeded: {metric}",
         body_text=(
             f"Resource metric '{metric}' has exceeded its threshold.\n\n"
             f"Current value: {value}\n"
             f"Threshold:     {threshold}\n\n"
-            "Please check the Agentic Lab dashboard for details."
+            "Please check the Agents Orchestrator dashboard for details."
         ),
     )

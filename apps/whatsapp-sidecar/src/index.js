@@ -6,7 +6,7 @@
  *
  * Responsibilities:
  *   1. Authenticate with WhatsApp via QR code (persisted to ./auth_info_baileys/)
- *   2. Receive incoming WhatsApp messages and forward to Agentic Lab API
+ *   2. Receive incoming WhatsApp messages and forward to Agents Orchestrator API
  *      via HTTP POST /internal/whatsapp/message
  *   3. Subscribe to Redis channel `wa:outgoing` and send outgoing messages
  *      to WhatsApp recipients

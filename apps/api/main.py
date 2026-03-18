@@ -40,7 +40,7 @@ from workers import security_auditor
 # ── Logging — configure before any module imports that use loggers ─────────────
 configure_logging(
     log_level=settings.log_level,
-    log_dir="/var/log/agentic-lab",
+    log_dir="/var/log/agents-orchestrator",
     module_levels=settings.log_levels,
 )
 
@@ -82,14 +82,14 @@ async def lifespan(app: FastAPI):
     await start_telegram_bot()
 
     logger.info(
-        "Agentic Lab API started (env=%s, debug=%s)",
+        "Agents Orchestrator API started (env=%s, debug=%s)",
         settings.app_env, settings.debug,
     )
 
     yield
 
     # ── Shutdown ──────────────────────────────────────────────────────────────
-    logger.info("Agentic Lab API shutting down...")
+    logger.info("Agents Orchestrator API shutting down...")
     from channels.telegram_adapter import stop_telegram_bot
     await stop_telegram_bot()
     # Phase 10 workers
@@ -108,13 +108,13 @@ async def lifespan(app: FastAPI):
     await close_redis()
     close_docker()
     await engine.dispose()
-    logger.info("Agentic Lab API shutdown complete")
+    logger.info("Agents Orchestrator API shutdown complete")
 
 
 _is_production = settings.app_env == "production"
 
 app = FastAPI(
-    title="Agentic Lab API",
+    title="Agents Orchestrator API",
     description="Unified Agent Operations Platform",
     version="1.0.0",
     lifespan=lifespan,

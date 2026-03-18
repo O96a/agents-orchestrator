@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     )
 
     # --- General ---
-    app_name: str = "agentic-lab"
+    app_name: str = "agents-orchestrator"
     app_env: Literal["development", "production"] = "development"
     debug: bool = True
     log_level: Literal["debug", "info", "warning", "error"] = "info"
@@ -41,11 +41,11 @@ class Settings(BaseSettings):
     secret_key: str = "change-me-to-a-64-char-random-string"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 1440  # 24 hours
-    admin_email: str = "admin@agentic-lab.local"
-    admin_password: str = "change-me"
+    admin_email: str = "admin@example.com"
+    admin_password: str = "<set-secure-password>"
 
     # --- PostgreSQL ---
-    database_url: str = "postgresql+asyncpg://agentic:agentic@postgres:5432/agentic_lab"
+    database_url: str = "postgresql+asyncpg://agents:agents@postgres:5432/agents_orchestrator"
     db_pool_size: int = 20
     db_max_overflow: int = 10
     db_pool_timeout: int = 30          # seconds to wait for a connection
@@ -67,9 +67,9 @@ class Settings(BaseSettings):
 
     # --- Docker ---
     docker_socket: str = "/var/run/docker.sock"
-    agent_network_isolated: str = "agentic-isolated"
-    agent_network_collab: str = "agentic-collab"
-    agent_data_dir: str = "/var/lib/agentic-lab/agents"
+    agent_network_isolated: str = "agents-isolated"
+    agent_network_collab: str = "agents-collab"
+    agent_data_dir: str = "/var/lib/agents-orchestrator/agents"
 
     # --- Resource Guard Thresholds ---
     guard_max_agents: int = 20
@@ -111,7 +111,7 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str = ""
-    smtp_from: str = "noreply@agentic-lab.local"
+    smtp_from: str = "noreply@agents-orchestrator.local"
     smtp_use_tls: bool = True
     alert_emails: str = ""  # comma-separated recipient addresses
 
@@ -126,7 +126,7 @@ class Settings(BaseSettings):
     next_public_ws_url: str = "ws://localhost:8000"
 
     # --- Production (Phase 12) ---
-    domain: str = "agentic-lab.yourdomain.com"
+    domain: str = "agents-orchestrator.yourdomain.com"
     caddy_email: str = "admin@yourdomain.com"
 
     # Phase 12.4 — Rate limiting
@@ -134,12 +134,12 @@ class Settings(BaseSettings):
     rate_limit_user_rpm: int = 1000          # requests / minute per authenticated user
 
     # Phase 12.5 — Database backups
-    backup_dir: str = "/var/backups/agentic-lab"
+    backup_dir: str = "/var/backups/agents-orchestrator"
     backup_retention_days: int = 7
 
     # Phase 12.9 — Environment hardening
     sentry_dsn: str = ""                    # empty = Sentry disabled
-    log_dir: str = "/var/log/agentic-lab"
+    log_dir: str = "/var/log/agents-orchestrator"
 
     @property
     def cors_origins_list(self) -> list[str]:

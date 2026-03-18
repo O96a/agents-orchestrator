@@ -2,7 +2,7 @@
   "id": null,
   "uid": "agent-metrics",
   "title": "Agent Metrics",
-  "tags": ["agentic-lab", "agents"],
+  "tags": ["agents-orchestrator", "agents"],
   "timezone": "browser",
   "schemaVersion": 38,
   "version": 1,

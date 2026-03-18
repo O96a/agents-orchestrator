@@ -86,7 +86,7 @@ class TemplateMetadata(BaseModel):
 class AgentTemplate(BaseModel):
     """Full parsed YAML template — Task 2.1."""
 
-    apiVersion: str = "agentic-lab/v1"
+    apiVersion: str = "agents-orchestrator/v1"
     kind: str = "AgentTemplate"
     metadata: TemplateMetadata
     spec: TemplateSpec

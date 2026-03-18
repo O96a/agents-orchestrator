@@ -168,7 +168,7 @@ async def export_session(
         media_type = "application/json"
         filename = f"session-{session.id}.json"
     else:
-        lines = [f"# {title}", f"", f"*Exported from Agentic Lab — {session.created_at.strftime('%Y-%m-%d %H:%M UTC')}*", ""]
+        lines = [f"# {title}", f"", f"*Exported from Agents Orchestrator — {session.created_at.strftime('%Y-%m-%d %H:%M UTC')}*", ""]
         for msg in messages:
             role = msg.get("role", "unknown").capitalize()
             content_text = msg.get("content", "")

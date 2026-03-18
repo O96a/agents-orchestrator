@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Agentic Lab",
+  title: "Agents Orchestrator",
   description: "Unified Agent Operations Platform",
 };
 

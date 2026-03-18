@@ -5,7 +5,7 @@
 #   * Set DOMAIN and CADDY_EMAIL in .env / compose.prod.yml environment.
 #   * Ports 80 and 443 must be open on the host.
 #
-# Replace {$DOMAIN} with your actual domain (e.g. agentic-lab.example.com).
+# Replace {$DOMAIN} with your actual domain (e.g. agents-orchestrator.example.com).
 
 {$DOMAIN} {
     # ── TLS: automatic certificate provisioning via Let's Encrypt ─────────────

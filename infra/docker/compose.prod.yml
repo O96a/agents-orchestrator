@@ -3,7 +3,7 @@
 # Route: agent-lab.mehaisi.com → Cloudflare → infra-tunnel → Traefik → this stack
 # All application services are internal; Traefik routes external traffic via labels.
 
-name: agentic-lab-prod
+name: agents-orchestrator-prod
 
 networks:
   internal:
@@ -17,34 +17,34 @@ services:
     build:
       context: ../../apps/api
       dockerfile: Dockerfile
-    image: agentic-lab/api:latest
+    image: agents-orchestrator/api:latest
     container_name: agentic-api
     restart: unless-stopped
     expose:
       - "8000"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - api_logs:/var/log/agentic-lab
-      - api_backups:/var/backups/agentic-lab
+      - api_logs:/var/log/agents-orchestrator
+      - api_backups:/var/backups/agents-orchestrator
       - ../../plugins:/app/plugins
       - ../../templates:/app/templates
     environment:
       APP_ENV: production
       DEBUG: "false"
       LOG_LEVEL: info
-      DATABASE_URL: postgresql+asyncpg://agentic:${PGPASSWORD:-agentic}@postgres:5432/agentic_lab
+      DATABASE_URL: postgresql+asyncpg://agents:${PGPASSWORD:?PGPASSWORD must be set}@postgres:5432/agents_orchestrator
       REDIS_URL: redis://redis:6379/0
       DOCKER_SOCKET: /var/run/docker.sock
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@agentic-lab.local}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD must be set}
       CORS_ORIGINS: "https://${DOMAIN:-agent-lab.mehaisi.com}"
       DOMAIN: ${DOMAIN:-agent-lab.mehaisi.com}
       SENTRY_DSN: ${SENTRY_DSN:-}
       TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-      BACKUP_DIR: /var/backups/agentic-lab
-      LOG_DIR: /var/log/agentic-lab
+      BACKUP_DIR: /var/backups/agents-orchestrator
+      LOG_DIR: /var/log/agents-orchestrator
       TEMPLATES_DIR: /app/templates/agents
       PIPELINE_TEMPLATES_DIR: /app/templates/pipelines
       PLUGINS_DIR: /app/plugins
@@ -99,7 +99,7 @@ services:
       args:
         NEXT_PUBLIC_API_URL: https://${DOMAIN:-agent-lab.mehaisi.com}/api
         NEXT_PUBLIC_WS_URL: wss://${DOMAIN:-agent-lab.mehaisi.com}/ws
-    image: agentic-lab/dashboard:latest
+    image: agents-orchestrator/dashboard:latest
     container_name: agentic-dashboard
     restart: unless-stopped
     expose:
@@ -144,14 +144,14 @@ services:
     container_name: agentic-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: agentic
-      POSTGRES_PASSWORD: ${PGPASSWORD:-agentic}
-      POSTGRES_DB: agentic_lab
+      POSTGRES_USER: agents
+      POSTGRES_PASSWORD: ${PGPASSWORD:?PGPASSWORD must be set}
+      POSTGRES_DB: agents_orchestrator
       POSTGRES_MAX_CONNECTIONS: "100"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U agentic -d agentic_lab"]
+      test: ["CMD-SHELL", "pg_isready -U agents -d agents_orchestrator"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -269,14 +269,14 @@ services:
     restart: unless-stopped
     volumes:
       - ../../scripts/backup.sh:/usr/local/bin/backup.sh:ro
-      - api_backups:/var/backups/agentic-lab
+      - api_backups:/var/backups/agents-orchestrator
     environment:
       PGHOST: postgres
       PGPORT: "5432"
-      PGUSER: agentic
-      PGPASSWORD: ${PGPASSWORD:-agentic}
-      PGDATABASE: agentic_lab
-      BACKUP_DIR: /var/backups/agentic-lab
+      PGUSER: agents
+      PGPASSWORD: ${PGPASSWORD:?PGPASSWORD must be set}
+      PGDATABASE: agents_orchestrator
+      BACKUP_DIR: /var/backups/agents-orchestrator
       BACKUP_RETAIN: "7"
     command: ["/bin/sh", "-c", "echo '0 2 * * * /usr/local/bin/backup.sh >> /var/log/backup.log 2>&1' | crontab - && crond -f -l 6"]
     depends_on:

@@ -161,10 +161,10 @@ class TestMetricsCollector:
 
         mock_container = MagicMock()
         mock_container.labels = {
-            "agentic-lab.agent-id": "abc123",
-            "agentic-lab.agent-name": "test",
-            "agentic-lab.template": "generic",
-            "agentic-lab.mode": "isolated",
+            "agents-orchestrator.agent-id": "abc123",
+            "agents-orchestrator.agent-name": "test",
+            "agents-orchestrator.template": "generic",
+            "agents-orchestrator.mode": "isolated",
         }
         mock_container.id = "abc123def"
         mock_container.name = "agent-abc"

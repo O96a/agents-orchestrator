@@ -9,7 +9,7 @@
 ## Tasks
 
 - [x] **10.1** Prometheus metrics: `core/telemetry.py` central registry — gauges (cpu, ram_used, ram_free, disk_free, agents_running, queue_depth) and counters (tasks_completed_total, tasks_failed_total, tokens_used_total). Counters incremented in `workers/agent_worker.py`.
-- [x] **10.2** Prometheus config: `infra/prometheus/prometheus.yml` scrape config targeting FastAPI `/metrics/prometheus` with `scrape_interval: 15s` and `app: agentic-lab` external label.
+- [x] **10.2** Prometheus config: `infra/prometheus/prometheus.yml` scrape config targeting FastAPI `/metrics/prometheus` with `scrape_interval: 15s` and `app: agents-orchestrator` external label.
 - [x] **10.3** Grafana dashboards: 3 pre-built JSONs — `infra/grafana/dashboards/host-overview.json`, `agent-metrics.json`, `pipeline-metrics.json`. Auto-provisioned via `infra/grafana/provisioning/dashboards/dashboard.yml`.
 - [x] **10.4** Grafana alerts: `infra/grafana/provisioning/alerting/alerts.yml` — high CPU (>85%), high RAM, agent error rate (>20%), queue depth threshold (>200).
 - [x] **10.5** Heartbeat monitor: `services/heartbeat_monitor.py` — polls Redis `heartbeat:{agent_id}` keys every 10s; 30s → WARNING + status="warning"; 60s → auto-stop + status="error" + system alert.

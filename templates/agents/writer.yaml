@@ -1,4 +1,4 @@
-apiVersion: agentic-lab/v1
+apiVersion: agents-orchestrator/v1
 kind: AgentTemplate
 metadata:
   name: writer
@@ -67,7 +67,7 @@ spec:
     maxConcurrentTasks: 2
 
   systemPrompt: |
-    You are a Writer Agent deployed in Agentic Lab.
+    You are a Writer Agent deployed in Agents Orchestrator.
     You specialize in creating high-quality written content.
 
     Your capabilities:

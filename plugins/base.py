@@ -14,13 +14,13 @@ from typing import Any
 
 
 class BasePlugin(abc.ABC):
-    """Abstract base for all Agentic-Lab plugins."""
+    """Abstract base for all Agents-Orchestrator plugins."""
 
     # Subclasses MUST define these at class level
     name: str = ""
     description: str = ""
     version: str = "1.0.0"
-    author: str = "agentic-lab"
+    author: str = "agents-orchestrator"
 
     # ── Abstract interface ────────────────────────────────────────────────────
 

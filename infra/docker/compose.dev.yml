@@ -2,7 +2,7 @@
 # Standardized for CodeSmith-Ops v5.0
 # Usage: docker compose -f infra/docker/compose.dev.yml up -d
 
-name: agentic-lab-dev
+name: agents-orchestrator-dev
 
 networks:
   internal:
@@ -27,12 +27,12 @@ services:
     environment:
       - APP_ENV=development
       - DEBUG=true
-      - DATABASE_URL=postgresql+asyncpg://agentic:agentic@postgres:5432/agentic_lab
+      - DATABASE_URL=postgresql+asyncpg://agents:${PGPASSWORD:-devpassword}@postgres:5432/agents_orchestrator
       - REDIS_URL=redis://redis:6379/0
       - DOCKER_SOCKET=/var/run/docker.sock
-      - SECRET_KEY=${SECRET_KEY:-change-me-to-a-64-char-random-string}
-      - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@agentic-lab.local}
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-change-me}
+      - SECRET_KEY=${SECRET_KEY:-dev-secret-key-change-in-production-min-64-chars-long}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@example.com}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-dev-admin-password-change-in-production}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3002,https://agent-lab.mehaisi.com}
       - DOMAIN=${DOMAIN:-agent-lab.mehaisi.com}
       - TEMPLATES_DIR=/app/templates/agents
@@ -96,13 +96,13 @@ services:
     ports:
       - "5438:5432"  # Assigned slot from PORT REGISTRY
     environment:
-      POSTGRES_USER: agentic
-      POSTGRES_PASSWORD: agentic
-      POSTGRES_DB: agentic_lab
+      POSTGRES_USER: agents
+      POSTGRES_PASSWORD: agents
+      POSTGRES_DB: agents_orchestrator
     volumes:
       - postgres_data_dev:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U agentic -d agentic_lab"]
+      test: ["CMD-SHELL", "pg_isready -U agents -d agents_orchestrator"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -149,7 +149,7 @@ services:
       - "3003:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-change-me}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-dev-grafana-admin-change-in-production}
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_ALERTING_ENABLED=true
       - GF_UNIFIED_ALERTING_ENABLED=true

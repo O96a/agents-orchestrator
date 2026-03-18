@@ -2,7 +2,7 @@
   "id": null,
   "uid": "host-overview",
   "title": "Host Overview",
-  "tags": ["agentic-lab", "host"],
+  "tags": ["agents-orchestrator", "host"],
   "timezone": "browser",
   "schemaVersion": 38,
   "version": 1,

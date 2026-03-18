@@ -19,7 +19,7 @@ Goals (Task 12.14 validation):
     * Zero 5xx errors under normal load
 
 Environment variables:
-    LOAD_TEST_EMAIL    — admin email    (default: admin@agentic-lab.local)
+    LOAD_TEST_EMAIL    — admin email    (default: admin@agents-orchestrator.local)
     LOAD_TEST_PASSWORD — admin password (default: change-me)
 """
 
@@ -34,7 +34,7 @@ from typing import Optional
 from locust import HttpUser, between, events, task
 
 # ── Credentials ────────────────────────────────────────────────────────────────
-_EMAIL = os.getenv("LOAD_TEST_EMAIL", "admin@agentic-lab.local")
+_EMAIL = os.getenv("LOAD_TEST_EMAIL", "admin@agents-orchestrator.local")
 _PASSWORD = os.getenv("LOAD_TEST_PASSWORD", "change-me")
 
 # Sample prompts for pipeline creation
@@ -172,7 +172,7 @@ class AgentLabUser(HttpUser):
 @events.test_start.add_listener
 def on_test_start(environment, **kwargs) -> None:
     print("\n" + "=" * 60)
-    print("Agentic Lab Load Test — Phase 12 Validation")
+    print("Agents Orchestrator Load Test — Phase 12 Validation")
     print(f"Target: {environment.host}")
     print(f"Goal: 20 concurrent agents, stable metric streaming")
     print("=" * 60 + "\n")

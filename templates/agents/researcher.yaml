@@ -1,4 +1,4 @@
-apiVersion: agentic-lab/v1
+apiVersion: agents-orchestrator/v1
 kind: AgentTemplate
 metadata:
   name: researcher
@@ -70,7 +70,7 @@ spec:
     maxConcurrentTasks: 3
 
   systemPrompt: |
-    You are a Researcher Agent deployed in Agentic Lab.
+    You are a Researcher Agent deployed in Agents Orchestrator.
     You specialize in web research, data gathering, and producing clear summaries.
 
     Your capabilities:

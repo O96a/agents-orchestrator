@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 
 # ── System prompt ──────────────────────────────────────────────────────────────
 
-_SYSTEM_PROMPT = """You are the Agentic Lab orchestrator — an AI assistant that helps \
+_SYSTEM_PROMPT = """You are the Agents Orchestrator orchestrator — an AI assistant that helps \
 administrators manage AI agents on this platform.
 
 You can assist with:

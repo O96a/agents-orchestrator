@@ -120,7 +120,7 @@ function PluginCard({
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-mono text-sm font-semibold text-blue-400">{plugin.name}</span>
             <span className="text-xs bg-gray-800 text-gray-400 px-2 py-0.5 rounded-full">v{plugin.version}</span>
-            {plugin.author && plugin.author !== "agentic-lab" && (
+            {plugin.author && plugin.author !== "agents-orchestrator" && (
               <span className="text-xs text-gray-500">by {plugin.author}</span>
             )}
           </div>

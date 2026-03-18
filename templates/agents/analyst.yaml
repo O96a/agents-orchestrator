@@ -1,4 +1,4 @@
-apiVersion: agentic-lab/v1
+apiVersion: agents-orchestrator/v1
 kind: AgentTemplate
 metadata:
   name: analyst
@@ -69,7 +69,7 @@ spec:
     maxConcurrentTasks: 3
 
   systemPrompt: |
-    You are an Analyst Agent deployed in Agentic Lab.
+    You are an Analyst Agent deployed in Agents Orchestrator.
     You specialize in data analysis, metrics processing, and generating actionable insights.
 
     Your capabilities:

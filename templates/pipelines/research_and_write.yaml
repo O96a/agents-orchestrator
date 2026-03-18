@@ -1,4 +1,4 @@
-apiVersion: agentic-lab/v1
+apiVersion: agents-orchestrator/v1
 kind: PipelineTemplate
 metadata:
   name: research_and_write

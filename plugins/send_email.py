@@ -7,7 +7,7 @@ Uses SMTP with env vars:
   PLUGIN_SMTP_PORT     (default: 587)
   PLUGIN_SMTP_USER
   PLUGIN_SMTP_PASSWORD
-  PLUGIN_SMTP_FROM     (default: noreply@agentic-lab.local)
+  PLUGIN_SMTP_FROM     (default: noreply@agents-orchestrator.local)
   PLUGIN_SMTP_TLS      (default: true)
 """
 
@@ -50,7 +50,7 @@ class SendEmailPlugin(BasePlugin):
         smtp_port = int(os.getenv("PLUGIN_SMTP_PORT", "587"))
         smtp_user = os.getenv("PLUGIN_SMTP_USER", "")
         smtp_pass = os.getenv("PLUGIN_SMTP_PASSWORD", "")
-        smtp_from = os.getenv("PLUGIN_SMTP_FROM", "noreply@agentic-lab.local")
+        smtp_from = os.getenv("PLUGIN_SMTP_FROM", "noreply@agents-orchestrator.local")
         use_tls = os.getenv("PLUGIN_SMTP_TLS", "true").lower() == "true"
 
         msg = MIMEMultipart("alternative")

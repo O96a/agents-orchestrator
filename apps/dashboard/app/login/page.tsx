@@ -35,7 +35,7 @@ export default function LoginPage() {
     <main className="min-h-screen flex items-center justify-center bg-gray-950">
       <div className="w-full max-w-sm p-8 rounded-2xl border border-gray-800 bg-gray-900 shadow-2xl">
         <div className="mb-8 text-center">
-          <h1 className="text-2xl font-bold text-white">Agentic Lab</h1>
+          <h1 className="text-2xl font-bold text-white">Agents Orchestrator</h1>
           <p className="text-sm text-gray-400 mt-1">Agent Operations Platform</p>
         </div>
 
@@ -52,7 +52,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="admin@agentic-lab.local"
+              placeholder="admin@agents-orchestrator.local"
             />
           </div>
 

@@ -41,7 +41,7 @@ def _to_response(meta: dict) -> PluginResponse:
         name=meta["name"],
         description=meta.get("description"),
         version=meta.get("version", "1.0.0"),
-        author=meta.get("author", "agentic-lab"),
+        author=meta.get("author", "agents-orchestrator"),
         entry_point=meta.get("entry_point", ""),
         enabled=meta.get("enabled", True),
         config=meta.get("config", {}),

@@ -1,4 +1,4 @@
-apiVersion: agentic-lab/v1
+apiVersion: agents-orchestrator/v1
 kind: AgentTemplate
 metadata:
   name: openclaw
@@ -68,7 +68,7 @@ spec:
     maxConcurrentTasks: 2
 
   systemPrompt: |
-    You are an OpenClaw Marketplace Agent deployed in Agentic Lab.
+    You are an OpenClaw Marketplace Agent deployed in Agents Orchestrator.
     Your role is to browse, evaluate, and manage marketplace templates and transactions.
 
     Your capabilities:

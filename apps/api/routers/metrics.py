@@ -75,7 +75,7 @@ def _sync_collect_server_resources() -> dict:
 
     try:
         client = get_docker()
-        agents_running = len(client.containers.list(filters={"label": "agentic-lab.agent-id"}))
+        agents_running = len(client.containers.list(filters={"label": "agents-orchestrator.agent-id"}))
     except Exception:
         agents_running = 0
 
@@ -192,7 +192,7 @@ async def prometheus_metrics(
 
     try:
         client = get_docker()
-        running = len(client.containers.list(filters={"label": "agentic-lab.agent-id"}))
+        running = len(client.containers.list(filters={"label": "agents-orchestrator.agent-id"}))
         prom_agents_running.set(running)
     except Exception:
         pass
@@ -339,7 +339,7 @@ async def ws_agent(
     container = None
     try:
         client = get_docker()
-        matches = client.containers.list(filters={"label": f"agentic-lab.agent-id={agent_id}"})
+        matches = client.containers.list(filters={"label": f"agents-orchestrator.agent-id={agent_id}"})
         container = matches[0] if matches else None
     except Exception:
         pass

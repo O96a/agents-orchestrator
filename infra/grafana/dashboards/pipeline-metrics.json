@@ -2,7 +2,7 @@
   "id": null,
   "uid": "pipeline-metrics",
   "title": "Pipeline Metrics",
-  "tags": ["agentic-lab", "pipelines"],
+  "tags": ["agents-orchestrator", "pipelines"],
   "timezone": "browser",
   "schemaVersion": 38,
   "version": 1,

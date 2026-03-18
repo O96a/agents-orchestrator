@@ -11,14 +11,14 @@ import jsonschema
 
 logger = logging.getLogger(__name__)
 
-# JSON Schema for agent template YAML files (agentic-lab/v1)
+# JSON Schema for agent template YAML files (agents-orchestrator/v1)
 AGENT_TEMPLATE_SCHEMA: dict[str, Any] = {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "type": "object",
     "required": ["apiVersion", "kind", "metadata", "spec"],
     "additionalProperties": False,
     "properties": {
-        "apiVersion": {"type": "string", "const": "agentic-lab/v1"},
+        "apiVersion": {"type": "string", "const": "agents-orchestrator/v1"},
         "kind": {"type": "string", "const": "AgentTemplate"},
         "metadata": {
             "type": "object",

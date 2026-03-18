@@ -1,5 +1,5 @@
 """
-channels/cli_adapter.py — Agentic Lab CLI using Typer + Rich.
+channels/cli_adapter.py — Agents Orchestrator CLI using Typer + Rich.
 Task 8.7
 
 Commands:
@@ -13,7 +13,7 @@ Commands:
     metrics watch        — live metric stream (Ctrl-C to exit)
 
 Run: python -m channels.cli_adapter --help
-     or install as an entry-point and call `agentic-lab --help`
+     or install as an entry-point and call `agents-orchestrator --help`
 """
 
 from __future__ import annotations
@@ -31,8 +31,8 @@ from rich.table import Table
 
 console = Console()
 app = typer.Typer(
-    name="agentic-lab",
-    help="Agentic Lab CLI — manage agents, pipelines, and orchestrator.",
+    name="agents-orchestrator",
+    help="Agents Orchestrator CLI — manage agents, pipelines, and orchestrator.",
     no_args_is_help=True,
 )
 
@@ -230,7 +230,7 @@ def orchestrator_chat(
     session_id: str = typer.Option("", help="Existing session UUID (or blank to create)"),
 ) -> None:
     """Interactive orchestrator chat loop (type 'exit' to quit)."""
-    console.print("[bold cyan]Agentic Lab Orchestrator Chat[/]")
+    console.print("[bold cyan]Agents Orchestrator Orchestrator Chat[/]")
     console.print("Type your message and press Enter. Type [yellow]exit[/] to quit.\n")
 
     _session_id = session_id or None

@@ -1,7 +1,7 @@
 {
   "name": "whatsapp-sidecar",
   "version": "1.0.0",
-  "description": "WhatsApp sidecar — receives & sends WhatsApp messages via Baileys, bridges to Agentic Lab API.",
+  "description": "WhatsApp sidecar — receives & sends WhatsApp messages via Baileys, bridges to Agents Orchestrator API.",
   "main": "src/index.js",
   "type": "module",
   "scripts": {

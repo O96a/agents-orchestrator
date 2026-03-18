@@ -45,7 +45,7 @@ def _audit_container(container) -> AuditResult:
     attrs = container.attrs or {}
     name = (container.name or container.short_id).lstrip("/")
     agent_id = (attrs.get("Config", {}).get("Labels") or {}).get(
-        "agentic-lab.agent-id", "unknown"
+        "agents-orchestrator.agent-id", "unknown"
     )
 
     result = AuditResult(
@@ -104,7 +104,7 @@ def run_security_audit() -> list[AuditResult]:
     client = get_docker()
     try:
         containers = client.containers.list(
-            filters={"label": "agentic-lab.agent-id"}
+            filters={"label": "agents-orchestrator.agent-id"}
         )
     except Exception as exc:
         logger.error("Security audit: failed to list containers: %s", exc)

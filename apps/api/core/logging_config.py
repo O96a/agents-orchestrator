@@ -46,7 +46,7 @@ class _JSONFormatter(logging.Formatter):
 
 def configure_logging(
     log_level: str = "info",
-    log_dir: str = "/var/log/agentic-lab",
+    log_dir: str = "/var/log/agents-orchestrator",
     max_backup_days: int = 30,
     module_levels: str = "",
 ) -> None:
